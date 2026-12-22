@@ -866,6 +866,54 @@
       }
     }
   },
+  "Cross_Plugin_Delegation_Settings": {
+    "description": "跨插件服务委托",
+    "hint": "把情绪/好感度与回复判断委托给 emotionai_pro / angel_heart 的进程内服务。两项委托默认关闭；关闭时本插件行为与未开启委托时完全一致。协作方未安装、未启用或服务 ID 不匹配时自动回退到本地逻辑，不会中断主流程。",
+    "items": {
+      "enable_emotion_delegation": {
+        "description": "委托情绪与好感度",
+        "type": "bool",
+        "hint": "开启后，本插件读取好感度与 Bot 情绪时改从 emotionai_pro 的 emotion-state 服务取数；服务不可用时回退到本地数据源。",
+        "default": false
+      },
+      "emotion_service_provider": {
+        "description": "emotionai_pro 插件 ID",
+        "type": "string",
+        "hint": "格式为 作者/插件名，例如 uuutt2023/astrbot_plugin_emotionai_pro。留空表示不启用情绪委托。",
+        "default": ""
+      },
+      "emotion_service_id": {
+        "description": "情绪服务 ID",
+        "type": "string",
+        "hint": "emotionai_pro 提供的服务名，需为小写 kebab-case。协作方尚未实现该契约，默认值仅作占位。",
+        "default": "emotion-state"
+      },
+      "enable_reply_judge_delegation": {
+        "description": "委托回复判断",
+        "type": "bool",
+        "hint": "开启后，本插件判断是否回复时改用 angel_heart 的 reply-judge 服务结果；服务不可用时回退到本地判断逻辑。",
+        "default": false
+      },
+      "reply_judge_service_provider": {
+        "description": "angel_heart 插件 ID",
+        "type": "string",
+        "hint": "格式为 作者/插件名，例如 uuutt2023/astrbot_plugin_angel_heart。留空表示不启用回复判断委托。",
+        "default": ""
+      },
+      "reply_judge_service_id": {
+        "description": "回复判断服务 ID",
+        "type": "string",
+        "hint": "angel_heart 提供的服务名，需为小写 kebab-case。协作方尚未实现该契约，默认值仅作占位。",
+        "default": "reply-judge"
+      },
+      "delegation_service_timeout": {
+        "description": "服务调用超时（秒）",
+        "type": "int",
+        "hint": "调用协作方服务的超时预算，避免协作方响应缓慢阻塞主流程。",
+        "default": 4
+      }
+    }
+  },
   "MaiBot_Enhancement": {
     "description": "MaiBot 增强",
     "type": "object",

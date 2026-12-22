@@ -165,6 +165,7 @@ class SelfLearningPlugin(Star):
         self._command_filter = None
         self.remember_service = None
         self.feature_delegation = None
+        self.service_delegation = None
         self.qq_filter = None
         self.plugin_config = None
         self.page_api = None
@@ -310,6 +311,22 @@ class SelfLearningPlugin(Star):
         self._log_compatibility_notes()
         await self._lifecycle.on_load()
         self._register_learning_context_service()
+        self._attach_delegation_services()
+
+    def _attach_delegation_services(self) -> None:
+        """把跨插件委托组件交给宿主托管。
+
+        attach() 只能在插件初始化期间调用（宿主在 initialize() 外层打开
+        插件服务的生命周期作用域），因此这里必须是同步调用。
+        任何失败都只降级为「不委托」，不影响插件正常加载。
+        """
+        host = getattr(self, "service_delegation", None)
+        if host is None:
+            return
+        try:
+            host.attach()
+        except Exception as exc:
+            logger.warning(f"绑定跨插件委托服务失败，已跳过: {exc}")
 
     def _log_compatibility_notes(self) -> None:
         """Report capabilities that degrade on this AstrBot release.

@@ -360,6 +360,7 @@ Provider 未配置时插件仍可加载，但 LLM 相关功能会降级并写入
 - [学习链路](docs/learning-flow.md)
 - [数据库](docs/database.md)
 - [配置](docs/configuration.md)
+- [功能融合](docs/integrations.md)
 - [WebUI API](docs/webui-api.md)
 - [使用指南](docs/usage.md)
 - [开发指南](docs/development.md)
@@ -396,6 +397,26 @@ Provider 未配置时插件仍可加载，但 LLM 相关功能会降级并写入
 [接话判定插件 LivingHello](https://github.com/AKIhunter/astrbot_plugin_livinghello)
 
 本插件负责学习、审查、黑话、表达方式和上下文注入；LivingMemory 负责长期记忆、召回和反思；Group Chat Plus 负责回复决策、读空气和回复生成；LivingHello 负责接话判定与静默否决（不生成回复）。组合时，本插件会在检测到目标插件已加载且对应委托开关开启后自动跳过本地重叠能力，避免重复记忆或重复回复。LivingHello 委托默认关闭，需在功能融合设置中开启 `delegate_reply_to_livinghello`。
+
+---
+
+## 跨插件服务委托
+
+除了上面的「功能融合」（检测到目标插件已加载就跳过本地重叠能力），
+本插件还可以作为消费方，通过 AstrBot 的进程内插件服务直接**读取**协作方状态。
+这项能力由「跨插件服务委托」配置组控制，默认全部关闭：
+
+| 配置 | 默认值 | 作用 |
+| --- | --- | --- |
+| `enable_emotion_delegation` | `false` | 好感度与 Bot 情绪改从 emotionai_pro 的 `emotion-state` 服务取数 |
+| `emotion_service_provider` | `""` | emotionai_pro 插件 ID，格式 `作者/插件名` |
+| `enable_reply_judge_delegation` | `false` | 「是否回复」改由 angel_heart 的 `reply-judge` 服务判断 |
+| `reply_judge_service_provider` | `""` | angel_heart 插件 ID，格式 `作者/插件名` |
+
+关闭时行为与未引入委托完全一致。开启后若协作方未安装、未启用、服务 ID 不匹配、
+调用超时或抛异常，本插件会自动回退到本地数据与本地判断，并在日志中给出可读原因，
+不会中断主流程。协作方需要实现的契约清单见
+[功能融合文档](docs/integrations.md#进程内服务委托emotionai_pro--angel_heart)。
 
 ---
 

@@ -13,6 +13,7 @@ from astrbot.api.event import AstrMessageEvent
 from astrbot.api.platform import MessageType
 
 from ..monitoring.instrumentation import monitored
+from ..integration.delegation.reply import resolve_should_reply
 
 from ...core.framework_llm_adapter import FrameworkLLMAdapter # 导入框架适配器
 
@@ -39,7 +40,8 @@ class IntelligentResponder:
     def __init__(self, config: PluginConfig, context: Context, db_manager,
                  llm_adapter: Optional[FrameworkLLMAdapter] = None,
                  prompts: Any = None, affection_manager = None,
-                 diversity_manager = None, social_context_injector = None):
+                 diversity_manager = None, social_context_injector = None,
+                 reply_delegate = None):
         self.config = config
         self.context = context
         self.db_manager = db_manager
@@ -47,6 +49,9 @@ class IntelligentResponder:
         self.affection_manager = affection_manager # 添加好感度管理器
         self.diversity_manager = diversity_manager # 添加多样性管理器
         self.social_context_injector = social_context_injector # 添加社交上下文注入器
+
+        # 跨插件委托（angel_heart）：未开启时为 None，判断走本地逻辑
+        self.reply_delegate = reply_delegate
 
         # 使用框架适配器
         self.llm_adapter = llm_adapter
@@ -75,6 +80,26 @@ class IntelligentResponder:
 
             logger.info(f"[智能回复] 消息类型: {'群聊' if is_group_chat else '私聊'}, 消息: {message_text[:50]}")
             logger.info(f"[智能回复] event.is_at_or_wake_command = {getattr(event, 'is_at_or_wake_command', None)}")
+
+            # 委托路径：开启且服务可用时，由 angel_heart 决定是否回复。
+            # 服务不可用或返回空结果时回退到下方本地判断逻辑。
+            delegated, verdict = await resolve_should_reply(
+                self.reply_delegate,
+                group_id=group_id or event.get_sender_id(),
+                user_id=event.get_sender_id(),
+                message=message_text,
+                is_group=is_group_chat,
+            )
+            if delegated is not None:
+                logger.info(
+                    f"[智能回复] 已委托 angel_heart 判断：should_reply={delegated}"
+                    f"（策略: {(verdict or {}).get('reply_strategy') or '未说明'}）"
+                )
+                return delegated
+            if self.reply_delegate is not None:
+                logger.info(
+                    "[智能回复] 委托服务未返回判断结果，回退到本地判断逻辑"
+                )
 
             if is_private_chat:
                 # 私聊消息一定回复

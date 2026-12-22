@@ -38,12 +38,16 @@ class SocialContextInjector:
         psychological_state_manager=None,
         social_relation_manager=None,
         llm_adapter=None,
-        goal_manager=None
+        goal_manager=None,
+        emotion_delegate=None
     ):
         self.database_manager = database_manager
         self.affection_manager = affection_manager
         self.mood_manager = mood_manager
         self.config = config # 添加config参数以读取配置
+
+        # 跨插件委托（emotionai_pro）：未开启时为 None，所有读取走本地数据源
+        self.emotion_delegate = emotion_delegate
 
         # 新增：心理状态和社交关系管理器（整合自 PsychologicalSocialContextInjector）
         self.psych_manager = psychological_state_manager
@@ -337,10 +341,45 @@ class SocialContextInjector:
             logger.error(f"格式化完整上下文失败: {e}", exc_info=True)
             return None
 
+    async def _fetch_mood_data(self, group_id: str) -> Any:
+        """读取 Bot 当前情绪。
+
+        数据来源优先级：委托服务（emotionai_pro） -> 本地情绪管理器。
+        委托未开启、服务不可用或返回空数据时回退到本地，行为与未引入委托一致。
+        """
+        delegate = self.emotion_delegate
+        if delegate is not None:
+            snapshot = await delegate.fetch_mood(group_id)
+            if snapshot:
+                return dict(snapshot)
+            logger.debug(
+                f"[社交上下文] 委托情绪服务未返回数据，回退本地情绪 (群组: {group_id})"
+            )
+        if not self.mood_manager:
+            return None
+        return await self.mood_manager.get_current_mood(group_id)
+
+    async def _fetch_affection_data(self, group_id: str, user_id: str) -> Optional[Dict[str, Any]]:
+        """读取用户好感度。
+
+        数据来源优先级：委托服务（emotionai_pro） -> 本地数据库。
+        委托未开启、服务不可用或返回空数据时回退到本地，行为与未引入委托一致。
+        """
+        delegate = self.emotion_delegate
+        if delegate is not None:
+            snapshot = await delegate.fetch_affection(group_id, user_id)
+            if snapshot:
+                return dict(snapshot)
+            logger.debug(
+                f"[社交上下文] 委托好感度服务未返回数据，回退本地数据 "
+                f"(群组: {group_id}, 用户: {user_id[:8]}...)"
+            )
+        return await self.database_manager.get_user_affection(group_id, user_id)
+
     async def _format_mood_context(self, group_id: str) -> Optional[str]:
         """格式化Bot当前情绪信息（带缓存）"""
         try:
-            if not self.mood_manager:
+            if not self.mood_manager and self.emotion_delegate is None:
                 return None
 
             # 尝试从缓存获取
@@ -349,7 +388,7 @@ class SocialContextInjector:
             if cached is not None:
                 return cached
 
-            mood_raw = await self.mood_manager.get_current_mood(group_id)
+            mood_raw = await self._fetch_mood_data(group_id)
             if not mood_raw:
                 return None
 
@@ -419,7 +458,7 @@ class SocialContextInjector:
     async def _format_affection_context(self, group_id: str, user_id: str) -> Optional[str]:
         """格式化对该用户的好感度信息（带缓存）"""
         try:
-            if not self.affection_manager:
+            if not self.affection_manager and self.emotion_delegate is None:
                 return None
 
             # 尝试从缓存获取
@@ -428,7 +467,7 @@ class SocialContextInjector:
             if cached is not None:
                 return cached
 
-            affection_data = await self.database_manager.get_user_affection(group_id, user_id)
+            affection_data = await self._fetch_affection_data(group_id, user_id)
             if not affection_data:
                 return None
 

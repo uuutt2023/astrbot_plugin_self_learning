@@ -473,6 +473,38 @@
         "hint": "用于检测 LivingHello 插件是否已加载。通常保持默认值即可。"
       }
     },
+    "Cross_Plugin_Delegation_Settings": {
+      "description": "跨插件服务委托",
+      "hint": "把情绪/好感度与回复判断委托给 emotionai_pro / angel_heart 的进程内服务。两项委托默认关闭；关闭时本插件行为与未开启委托时完全一致。协作方未安装、未启用或服务 ID 不匹配时自动回退到本地逻辑，不会中断主流程。",
+      "enable_emotion_delegation": {
+        "description": "委托情绪与好感度",
+        "hint": "开启后，本插件读取好感度与 Bot 情绪时改从 emotionai_pro 的 emotion-state 服务取数；服务不可用时回退到本地数据源。"
+      },
+      "emotion_service_provider": {
+        "description": "emotionai_pro 插件 ID",
+        "hint": "格式为 作者/插件名，例如 uuutt2023/astrbot_plugin_emotionai_pro。留空表示不启用情绪委托。"
+      },
+      "emotion_service_id": {
+        "description": "情绪服务 ID",
+        "hint": "emotionai_pro 提供的服务名，需为小写 kebab-case。协作方尚未实现该契约，默认值仅作占位。"
+      },
+      "enable_reply_judge_delegation": {
+        "description": "委托回复判断",
+        "hint": "开启后，本插件判断是否回复时改用 angel_heart 的 reply-judge 服务结果；服务不可用时回退到本地判断逻辑。"
+      },
+      "reply_judge_service_provider": {
+        "description": "angel_heart 插件 ID",
+        "hint": "格式为 作者/插件名，例如 uuutt2023/astrbot_plugin_angel_heart。留空表示不启用回复判断委托。"
+      },
+      "reply_judge_service_id": {
+        "description": "回复判断服务 ID",
+        "hint": "angel_heart 提供的服务名，需为小写 kebab-case。协作方尚未实现该契约，默认值仅作占位。"
+      },
+      "delegation_service_timeout": {
+        "description": "服务调用超时（秒）",
+        "hint": "调用协作方服务的超时预算，避免协作方响应缓慢阻塞主流程。"
+      }
+    },
     "V2_Architecture_Settings": {
       "description": "v2架构升级配置",
       "hint": "高级功能配置：Embedding向量化、Reranker重排序、知识引擎和记忆引擎。需要先在AstrBot中配置对应类型的Provider",

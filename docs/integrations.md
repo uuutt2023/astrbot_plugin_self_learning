@@ -22,6 +22,142 @@ except ServiceUnavailableError:
 
 在使用时获取句柄，Self Learning 重载后即可取到新实例。对于可选集成，服务缺失时可继续使用调用方自己的逻辑。模块类型存根位于 `contract/learning-context/__init__.pyi`，旧版 AstrBot 可使用现有的 Hub HTTP 接口。
 
+## 进程内服务委托（emotionai_pro / angel_heart）
+
+除「加载检测 + 跳过本地能力」的功能融合外，本插件还可以作为**消费方**，
+通过 AstrBot 的进程内插件服务读取协作方的状态。本节描述这条链路。
+
+### 现状
+
+协作方分支 `feat/collab-phase1-analysis` **尚未**提供服务契约（已核实：
+两个仓库内均无 `@service_contract` / `register_service` / `service.provide`）。
+emotionai_pro 的好感度与情绪数据目前只存在于其内部管理器；
+angel_heart 的秘书决策只存在于内部方法与事件负载中，未服务化。
+
+因此本插件按**消费端契约**先行把调用侧写好（见 `collab/`），
+并在协作方按同一契约实现服务后即可直接联通。契约清单见下节。
+
+### 需要协作方实现的契约方法清单
+
+两个服务都由协作方在各自仓库的 `initialize()` 中通过
+`ctx.service.provide((ContractProtocol, Implementation))` 注册。
+
+#### emotionai_pro —— 服务 ID `emotion-state`
+
+```python
+@service_contract("emotion-state")
+class EmotionStateService(Protocol):
+    async def get_affection(
+        self, user_id: str, *, group_id: str = ""
+    ) -> dict[str, object]:
+        """返回该用户的好感度快照。
+
+        返回键（至少提供 affection_level 与 max_affection）：
+            affection_level: int   好感度分值
+            max_affection:   int   分值上限
+            rank:            str   排名描述（可选）
+            intimacy:        int   亲密度（可选）
+            stage:           str   关系阶段（可选）
+        """
+
+    async def get_mood(self, *, group_id: str = "") -> dict[str, object]:
+        """返回 Bot 当前情绪快照。
+
+        返回键：
+            type:        str   情绪类别
+            intensity:   float 强度 0..1（可选）
+            description: str   描述（可选）
+        """
+```
+
+#### angel_heart —— 服务 ID `reply-judge`
+
+```python
+@service_contract("reply-judge")
+class ReplyJudgeService(Protocol):
+    async def judge_reply(
+        self, *, group_id: str, user_id: str, message: str, is_group: bool
+    ) -> dict[str, object]:
+        """判断当前消息是否应当回复。
+
+        返回键：
+            should_reply:  bool   是否回复
+            reply_target:  str    回复目标（昵称或 ID，可选）
+            reply_strategy: str    策略概述（可选）
+            reason:        str    判断理由（可选）
+            confidence:    float  置信度 0..1（可选）
+        """
+```
+
+约束：
+
+- 服务 ID 必须是小写 kebab-case（`emotion-state` / `reply-judge`），
+  不能使用 `echo_me` / `EchoMe` 这类不合规 ID。
+- 参数与返回值必须 JSON 兼容（字符串、数字、布尔、None、列表、字符串键的字典）。
+- 复杂对象需转换为纯数据后再传递。
+- 消费侧对键名做了容错（`favor` / `value` / `score` 等同义键都能识别），
+  但建议按上面的键名返回，避免歧义。
+
+类型存根位于本仓库 `collab/contracts/<service-id>/__init__.pyi`，
+可直接复制到协作方仓库作为其契约声明的参照。
+
+### 配置
+
+配置组: `Cross_Plugin_Delegation_Settings`
+
+| 字段 | 默认值 | 说明 |
+| --- | --- | --- |
+| `enable_emotion_delegation` | `false` | 把好感度与 Bot 情绪委托给 emotionai_pro |
+| `emotion_service_provider` | `""` | emotionai_pro 插件 ID，格式 `作者/插件名`，例如 `uuutt2023/astrbot_plugin_emotionai_pro` |
+| `emotion_service_id` | `emotion-state` | 情绪服务 ID |
+| `enable_reply_judge_delegation` | `false` | 把「是否回复」委托给 angel_heart |
+| `reply_judge_service_provider` | `""` | angel_heart 插件 ID，格式 `作者/插件名`，例如 `uuutt2023/astrbot_plugin_angel_heart` |
+| `reply_judge_service_id` | `reply-judge` | 回复判断服务 ID |
+| `delegation_service_timeout` | `4` | 服务调用超时（秒） |
+
+两项委托**默认关闭**。关闭时本插件的好感度、情绪与回复判断完全走本地逻辑，
+与未引入委托时行为一致（`enable_affection_system`、
+`include_affection_info`、`include_mood_info` 的含义与效果不变）。
+
+委托开启后，`enable_affection_system` 仍作为「是否启用好感度功能」的总开关，
+不再决定数据来源；`include_affection_info` / `include_mood_info` 仍决定
+是否把这两类信息注入提示词。
+
+### 运行路径
+
+```python
+service_delegation.emotion.fetch_affection(group_id, user_id)
+service_delegation.emotion.fetch_mood(group_id)
+service_delegation.reply.judge(group_id=..., user_id=..., message=..., is_group=...)
+```
+
+调用点:
+
+- `services/social/social_context_injector.py`: `_format_affection_context` 与
+  `_format_mood_context` 先走委托服务，未拿到数据时回退本地数据库 / 情绪管理器。
+  这是提示词注入链路（`on_llm_request` → `LLMHookHandler` → 社交上下文）的唯一来源。
+- `services/response/intelligent_responder.py`: `should_respond` 先问 angel_heart，
+  拿到结论就直接采用；没有结论时回退到本地判断（私聊必回 / 群聊需被 @ 或唤醒）。
+
+委托服务的绑定分两层:
+
+- 长生命周期: `Star.initialize()` 里用 `ctx.service.attach()` 绑定
+  `@requires_services` 声明的组件。协作方热重载后宿主自动重建句柄。
+- 按需获取: 未绑定到组件时用 `ctx.service.require(plugin_id, service_id, timeout=0)`
+  零等待获取，不会在主链路里空等。
+
+### 降级行为
+
+下列情况一律回退到本地逻辑，不抛异常、不中断主流程:
+
+- 协作方未安装、未启用或服务 ID 不匹配
+- 服务调用超时（默认 4 秒）
+- 协作方方法抛异常
+- 协作方返回的数据无法识别
+
+回退时日志会带上服务 ID、插件 ID 与异常摘要，形如
+`[服务委托] 服务调用超时：service=uuutt2023/astrbot_plugin_angel_heart:reply-judge ...`。
+
 ## 职责边界
 
 | 能力 | 默认归属 | 委托后行为 |

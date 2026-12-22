@@ -108,6 +108,13 @@ class PluginLifecycle:
             p.feature_delegation = FeatureDelegation(plugin_config, context)
             p.feature_delegation.log_status()
 
+            # ------ 跨插件服务委托（情绪/好感度、回复判断）------
+            # 默认关闭；关闭时所有读取点仍走本地数据源，行为与未引入委托一致。
+            from ..services.integration.delegation import ServiceDelegationHost
+
+            p.service_delegation = ServiceDelegationHost(context, plugin_config)
+            p.service_delegation.setup()
+
             # ------ ServiceFactory 创建核心服务 ------
             p.db_manager = p.service_factory.create_database_manager()
             p.message_collector = p.service_factory.create_message_collector()
@@ -155,6 +162,10 @@ class PluginLifecycle:
             ):
                 p.social_context_injector.goal_manager = p.conversation_goal_manager
                 logger.info("已将conversation_goal_manager注入social_context_injector")
+
+            # 跨插件委托：情绪/好感度读取点切换到 emotionai_pro（未开启时为 None）
+            if getattr(p, "social_context_injector", None):
+                p.social_context_injector.emotion_delegate = p.service_delegation.emotion
 
             # ------ 黑话服务 ------
             from ..services.jargon import (
@@ -258,6 +269,9 @@ class PluginLifecycle:
                     )
             else:
                 p.intelligent_responder = p.service_factory.create_intelligent_responder()
+                # 跨插件委托：回复判断切换到 angel_heart（未开启时为 None）
+                if getattr(p, "intelligent_responder", None):
+                    p.intelligent_responder.reply_delegate = p.service_delegation.reply
             p.temporary_persona_updater = p.service_factory.create_temporary_persona_updater()
 
             # ------ group_id 映射表传递 ------

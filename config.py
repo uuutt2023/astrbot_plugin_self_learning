@@ -402,6 +402,16 @@ class PluginConfig(BaseModel):
     include_mood_info: bool = True # 注入Bot情绪信息
     context_injection_position: str = "end" # 上下文注入位置: "start" 或 "end"
 
+    # 跨插件服务委托设置（与_conf_schema.json的Cross_Plugin_Delegation_Settings一致）
+    # 默认全部关闭：关闭时本插件行为与未引入委托时完全一致。
+    enable_emotion_delegation: bool = False # 情绪/好感度委托给 emotionai_pro
+    emotion_service_provider: str = "" # emotionai_pro 插件 ID（author/name）
+    emotion_service_id: str = "emotion-state" # emotionai_pro 提供的服务 ID
+    enable_reply_judge_delegation: bool = False # 回复判断委托给 angel_heart
+    reply_judge_service_provider: str = "" # angel_heart 插件 ID（author/name）
+    reply_judge_service_id: str = "reply-judge" # angel_heart 提供的服务 ID
+    delegation_service_timeout: float = 4.0 # 服务调用超时（秒）
+
     # LLM Hook 注入位置设置
     # 动态上下文优先注入 req.extra_user_content_parts，避免改动稳定 system_prompt
     # 以提高 provider prefix cache 命中率；旧版 AstrBot 不支持时才按 legacy 目标回退。
@@ -536,6 +546,7 @@ class PluginConfig(BaseModel):
         goal_driven_chat_settings = config.get('Goal_Driven_Chat_Settings', {}) # 新增：目标驱动对话设置
         v2_settings = config.get('V2_Architecture_Settings', {}) # v2架构升级设置
         integration_settings = config.get('Integration_Settings', {}) # 功能融合设置
+        delegation_settings = config.get('Cross_Plugin_Delegation_Settings', {}) # 跨插件服务委托设置
         maibot_enhancement = config.get('MaiBot_Enhancement', {})
         persona_evolution_settings = config.get('Persona_Evolution_Settings', {})
         runtime_internal_settings = config.get('Runtime_Internal_Settings', {})
@@ -758,6 +769,55 @@ class PluginConfig(BaseModel):
             include_mood_info=social_context_settings.get('include_mood_info', True),
             context_injection_position=social_context_settings.get('context_injection_position', 'end'),
             expression_patterns_hours=social_context_settings.get('expression_patterns_hours', 24),
+
+            # 跨插件服务委托设置
+            enable_emotion_delegation=bool(
+                _read_grouped_or_flat(
+                    config, 'Cross_Plugin_Delegation_Settings',
+                    'enable_emotion_delegation', False,
+                )
+            ),
+            emotion_service_provider=str(
+                _read_grouped_or_flat(
+                    config, 'Cross_Plugin_Delegation_Settings',
+                    'emotion_service_provider', '',
+                )
+                or ''
+            ).strip(),
+            emotion_service_id=str(
+                _read_grouped_or_flat(
+                    config, 'Cross_Plugin_Delegation_Settings',
+                    'emotion_service_id', 'emotion-state',
+                )
+                or 'emotion-state'
+            ).strip(),
+            enable_reply_judge_delegation=bool(
+                _read_grouped_or_flat(
+                    config, 'Cross_Plugin_Delegation_Settings',
+                    'enable_reply_judge_delegation', False,
+                )
+            ),
+            reply_judge_service_provider=str(
+                _read_grouped_or_flat(
+                    config, 'Cross_Plugin_Delegation_Settings',
+                    'reply_judge_service_provider', '',
+                )
+                or ''
+            ).strip(),
+            reply_judge_service_id=str(
+                _read_grouped_or_flat(
+                    config, 'Cross_Plugin_Delegation_Settings',
+                    'reply_judge_service_id', 'reply-judge',
+                )
+                or 'reply-judge'
+            ).strip(),
+            delegation_service_timeout=float(
+                _read_grouped_or_flat(
+                    config, 'Cross_Plugin_Delegation_Settings',
+                    'delegation_service_timeout', 4.0,
+                )
+                or 4.0
+            ),
 
             # 目标驱动对话设置
             enable_goal_driven_chat=goal_driven_chat_settings.get('enable_goal_driven_chat', False),
