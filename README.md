@@ -353,6 +353,8 @@ Provider 未配置时插件仍可加载，但 LLM 相关功能会降级并写入
 - [配置](docs/configuration.md)
 - [功能融合](docs/integrations.md)
 - [跨插件协作](docs/collaboration.md)
+- [协作开发文档](docs/collab/DEVELOPMENT.md)
+- [协作交接文档](docs/collab/HANDOFF.md)
 - [WebUI API](docs/webui-api.md)
 - [使用指南](docs/usage.md)
 - [开发指南](docs/development.md)
@@ -407,6 +409,10 @@ angel_heart 的 `reply-judge` 判断。这项能力由「跨插件协作」配�
 三个仓库统一使用 `feat/collab-phase1` 作为协作分支名（协作方：
 `uuutt2023/astrbot_plugin_emotionai_pro`、`uuutt2023/astrbot_plugin_angel_heart`），
 分支与 commit 锚点记录在 [协作分支说明](docs/collaboration.md#0-协作分支与仓库锚点)。
+
+本仓库在协作里的职责边界、消费的服务契约、熔断与降级策略见
+[协作开发文档](docs/collab/DEVELOPMENT.md)；待办、验证清单与跨仓库同步要求见
+[协作交接文档](docs/collab/HANDOFF.md)。
 
 ---
 
