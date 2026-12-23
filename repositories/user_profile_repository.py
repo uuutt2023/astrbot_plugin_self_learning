@@ -1,17 +1,13 @@
 """
 用户画像 Repository — UserProfile 表的数据访问
 """
-import time
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
-from typing import List, Optional, Dict, Any
+from sqlalchemy import select
+from typing import Optional, Dict, Any
 
 from astrbot.api import logger
 from .base_repository import BaseRepository
-try:
-    from ..models.orm.social_relation import UserProfile
-except ImportError:
-    from models.orm.social_relation import UserProfile
+from ..models.orm.social_relation import UserProfile
 
 
 class UserProfileRepository(BaseRepository[UserProfile]):
@@ -77,39 +73,6 @@ class UserProfileRepository(BaseRepository[UserProfile]):
             await self.session.rollback()
             logger.error(f"[UserProfileRepository] 保存用户画像失败: {e}")
             return None
-
-    async def get_all_profiles(self, limit: int = 100) -> List[UserProfile]:
-        """
-        获取所有用户画像
-
-        Args:
-            limit: 最大返回数量
-
-        Returns:
-            List[UserProfile]: 画像列表
-        """
-        try:
-            stmt = select(UserProfile).limit(limit)
-            result = await self.session.execute(stmt)
-            return list(result.scalars().all())
-        except Exception as e:
-            logger.error(f"[UserProfileRepository] 获取所有画像失败: {e}")
-            return []
-
-    async def count_all(self) -> int:
-        """
-        统计用户画像总数
-
-        Returns:
-            int: 画像数量
-        """
-        try:
-            stmt = select(func.count()).select_from(UserProfile)
-            result = await self.session.execute(stmt)
-            return result.scalar() or 0
-        except Exception as e:
-            logger.error(f"[UserProfileRepository] 统计画像失败: {e}")
-            return 0
 
     async def delete_profile(self, qq_id: str) -> bool:
         """

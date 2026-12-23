@@ -2,6 +2,56 @@
 
 所有重要更改都将记录在此文件中。
 
+## [6.0.1] - 2026-12-23
+
+### 修复：数据目录识别与迁移的更名健壮性（市场审查回归）
+
+6.0.0 市场审查发现：插件更名后 PLUGIN_NAME/DEFAULT_DATA_DIR 与 metadata.name 可能不一致，持久化数据会落到旧名目录。主仓库名称本身一致，此版把审查中验证过的健壮性增强落回主线：
+
+- `uses_default_data_dir` 改为识别一组历史默认路径（`LEGACY_DEFAULT_DATA_DIRS`），旧配置里写着的默认路径仍被视为默认值，落到当前宿主目录。
+- `_migrate_legacy_data_dir` 候选加入宿主 `plugin_data/<PLUGIN_NAME>` 与全部历史默认目录；目标目录非空时不覆盖，迁移经临时目录原子落位。
+- 新增回归：PLUGIN_NAME/DEFAULT_DATA_DIR/内嵌页前缀与 metadata.name 一致性；历史默认路径识别与旧目录迁移不覆盖新数据。
+
+审查过程在独立 fork（astrbot_plugin_self_learning_review）完成，6.0.1 已通过市场审核。
+
+## [6.0.0] - 2026-12-22
+
+### 架构重构：清除死代码与双路径导入（能力零变更）
+
+按"保持所有能力不变"的约束做整体清理与架构收敛，净删约 1.27 万行。8 条管理命令、132 条 WebUI 路由、24 组 154 个配置项、60 张 ORM 表逐项对齐 5.0.5 基线。
+
+**删除的死模块与孤儿服务**（全部经 AST 引用统计 + 全仓库调用点计数核实，零调用、零测试触达）：
+
+- `core/llm_client.py`：早已被 `FrameworkLLMAdapter` 取代，全仓库无导入。
+- `IntelligentResponder`（790 行）：调用点于 2025-11-26（8bdf3a1）移除后 13 个月无入口，lifecycle 仍构造但无人读取。删除服务、工厂方法、装配与 `IIntelligentResponder` 接口；`feature_delegation` 的回复委托判定、配置项与融合面板展示保留（服务于 companion 插件），委托日志措辞同步去掉已不存在的本地回复器。`disable_local_reply_when_delegated` 为历史保留项，现仅影响委托状态判定与面板展示。
+- `AdvancedLearningService` / `IntelligenceEnhancementService`：在 lifecycle 被构造注册但从不 `start()`、无任何方法调用，内部方法只被死公开方法触达。
+- `TrainingDataExporter`（676 行）：导出路由实际走 `MaiBotLearningImporter.export_json`，本模块从构造起无人调用。
+- `maibot_integration_factory.py`、`persona_web_manager` 全局单例与 getter/setter、`PersonaAnalyzer`（实现本身含 int 与 list 比较的错误）、`services/sqlalchemy_database_manager.py` 转发 shim（9 个纯 `super()` 转发）。
+
+**Repository 层收敛**：删除 28 个零实例化的类与 116 个零调用方法；Facade 对这些领域直接写 SQL，Repository 包装从构造起空转。jargon / jargon_expression / message / persona / knowledge_graph 五个模块清空后删除。**ORM 表定义全部保留**，建表与迁移能力不变；`repositories/__init__` 补上此前漏导出的 ExpressionPattern / ConversationGoal / Reinforcement* 活类。
+
+**消除 96 处双路径导入**：`try: 相对导入 / except ImportError: 同名绝对导入` 是 4.4.0 事故的成因——相对层级写错时 fallback 恰好可解析，把 bug 掩盖到真实部署才炸。生产代码只保留包内相对导入；45 个测试文件统一到 `astrbot_plugin_self_learning.*` 包路径（此前 63 个包路径与 44 个顶层绝对导入并存，正是 fallback 的存在理由）；可选第三方依赖与 astrbot 内部路径的降级 guard 不变。新增结构化回归测试禁止再引入同名符号的绝对导入 fallback。
+
+**死策略链**：`create_learning_strategy` 零调用者，下游 `StrategyFactory` / `ProgressiveLearningStrategy` / `BatchLearningStrategy` / `LearningContextBuilder` / `MaiBotLearningStrategy` / `ILearningStrategy` / `LearningStrategyType` 仅测试引用，代码与对应测试一并删除。`initialize_all_services` / `start_all_services` 失去唯一生产调用者后同删；活的学习启动走 `learning_scheduler` + `group_orchestrator`，debug/trace 接线另有两处活路径，不受影响。
+
+**其余死代码**：死接口（IConfigurable / ILearningSession）、20 个零引用枚举/数据类（值也不出现在任何 prompt）、statics 10 个死常量类、4 个死 prompt、43 个零调用点方法（guardrails 5 个 parse_*、置信度链、persona 兼容转发、diversity 未接线方法等）、256 处未使用导入。保留的 8 处有意再导出加注释/noqa 显式标注（ruff F401 autofix 会误删它们）。`utils/schema_validator.py`（独立 CLI 运维工具）与 `EnhancedInteractionService`（消息流水线每条消息调用）明确保留。
+
+### 文档：修正失真，收敛单一事实源
+
+- **认证描述过期**：多份文档仍写"中间件直接放行/免密"，实际密码鉴权早已实现；补上遗漏的 `/api/webui_password/setup` 与 `/api/password_status` 路由，写明免密模式的本机限制（local_guard 回环 + Host 双重校验）。
+- **WebUI host/port 实为热同步**（`_sync_webui_manager` 停旧 server 重建），五处"需重启"改正；重启清单补 `enable_learning_sweep` 与 `jargon_websearch_*`。
+- 配置项数 143 → 154（24 组）；四份命令表补 `/clean_rag_cache`；`Server_Settings` 组不存在（实际在 `Self_Learning_Basic`）；`include_mood` 在 LLM Hook 已读配置（issue #325），文档仍称硬编码关闭；Dashboard 路径改为 Solid.js SPA（`web_res/static/dashboard/`）；SECURITY.md 支持版本 4.3.x → 5.0.x；已验证 AstrBot 版本 4.30.0 → 4.30.4；CONTRIBUTING/PR 模板的 develop 分支、行长 120、SQLite/MySQL 检查项改为 main / 100（ruff 强制值）/ PostgreSQL 默认。
+- **configuration.md 双份维护消除**：手写表格与生成区重复维护 13 组字段且已漂移（Learning_Parameters 只列 3 项实际 8 项），手写区改为只写生成表无法表达的行为语义、联动、生效时机与成本取舍，字段一律以 `_conf_schema.json` 生成区为单一事实源。
+- 跨文件重复收敛：源码入口三份清单 → docs/README 一份；Hub 11 条路由表 → webui-api.md 一份；依赖安装确认/档位/禁用开关四份 → usage.md 一份（档位按 `DEPENDENCY_TIERS` 校正，basic 含 asyncpg）；命令表 architecture 改实现映射 + 链接。
+- CHANGELOG 结构：删除错位空 [Unreleased]，重名 Next-2.0.0 按日期区分。全部 md 链接与锚点校验 0 broken。
+
+### 验证
+
+- 全量测试 **1437 passed / 1 skipped**（较 5.0.5 少的 19 项均为已删符号的测试；skip 为可选依赖 json-repair 未装）。
+- `data.plugins.astrbot_plugin_self_learning` 真实包路径导入 29/29 模块通过；ruff 与 compileall 全绿。
+- **本地 AstrBot v4.30.5 真机端到端**：插件加载与三次配置热重载零报错；开放 API 确认 activated、schema 24 组 154 项与仓库一致；18 条内嵌页 API 桥全部 ok 且递归扫描零分区错误；真实消息走通 采集→落库→jieba 黑话预筛→好感度 LLM 分析→消息流水线，消息数 1→7 与发送数吻合；Hub `/context` 注入文本携带实时好感度（4/100）与完整 prompt 保护包装；`/learning_status` 命令直通（skip:system_or_command_sample）正常；Hub 11 路由、外部消息 ingest、独立 WebUI SPA 与 schema（24 组 154 字段、43 provider、零警告）全部正常。
+- 主 LLM 注入钩子（on_llm_request）因实例 `provider_settings.enable=False` 未被触发，已验证其注册与共用服务链路（Hub /context 同源）；未改动实例全局配置。
+
 ## [5.0.5] - 2026-12-11
 
 ### 修复：截断响应中的 JSON 恢复边界（PR #334，@VailElla）
@@ -76,8 +126,6 @@ Sourcery 另提了两条，核对后不改：
 - 伴随插件（Group Chat Plus / LivingHello）完成初始化后才参与委托判断，避免加载顺序导致误判。
 - Group Chat Plus 面板探测改用 `aiohttp` 异步请求，同一事件循环内合并并发探测，不再占用线程池。
 - 测试与 CI 改用真实目录名 `astrbot_plugin_self_learning` 导入，不再依赖 `self_learning_EterU` junction。CI 里的软链/junction 步骤一并删除，本地跑测试也不用再建这个别名。
-
-## [Unreleased]
 
 ## [5.0.2] - 2026-12-07
 
@@ -1614,7 +1662,7 @@ Sourcery 另提了两条，核对后不改：
 
 ---
 
-## [Next-2.0.0] - 2026-02-21
+## [Next-2.0.0-arch] - 2026-02-21
 
 ### 🏗️ 架构重构
 

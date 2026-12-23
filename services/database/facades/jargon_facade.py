@@ -7,16 +7,12 @@ import time
 import json
 from typing import Dict, List, Optional, Any
 
-from sqlalchemy import select, and_, func, desc, or_, case
+from sqlalchemy import select, and_, func, or_, case
 from sqlalchemy.exc import IntegrityError
 
 from ._base import BaseFacade
-try:
-    from ....models.orm.jargon import Jargon
-    from ....utils.text_utils import truncate_for_db
-except ImportError:
-    from models.orm.jargon import Jargon
-    from utils.text_utils import truncate_for_db
+from ....models.orm.jargon import Jargon
+from ....utils.text_utils import truncate_for_db
 
 
 class JargonFacade(BaseFacade):

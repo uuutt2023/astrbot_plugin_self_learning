@@ -6,13 +6,13 @@ AstrBot 自主学习插件的实现文档和使用文档。
 
 - 插件名: `astrbot_plugin_self_learning`
 - 展示名: `self-learning`
-- 当前元数据版本: `5.0.5`
+- 当前元数据版本: `6.0.1`
 - 最低 AstrBot 版本: `4.11.4`
-- 已验证的 AstrBot 版本: `4.30.0`（兼容策略见 [development.md](development.md)）
+- 已验证的 AstrBot 版本: `4.30.4`（插件间服务与 provider 选择器要求此版本；兼容策略见 [development.md](development.md)）
 - 主要入口: `main.py`
 - 配置入口: `_conf_schema.json`, `config.py`
 - WebUI 默认端口: `7833`
-- 当前代码的 WebUI 认证策略: 免密访问
+- 当前代码的 WebUI 认证策略: 默认免密（仅本机可访问），可开启 `enable_webui_password` 要求登录
 
 ## 文档列表
 
@@ -25,7 +25,7 @@ AstrBot 自主学习插件的实现文档和使用文档。
 - [远程部署与连接](webui-remote-deployment.md): 远程服务器 Docker 容器部署后的 WebUI 访问教程：端口映射、防火墙/安全组放行、密码策略、SSH 隧道与反代、常见连接问题排查。
 - [使用指南](usage.md): 安装、依赖、基础配置、WebUI、命令和常见排查。
 
-> 除独立 WebUI（默认 `http://127.0.0.1:7833`）外，插件还提供 **AstrBot 官方插件页内嵌版**（AstrBot 插件管理页点开即用，走 `page/*` 桥接，无独立端口）。两套界面自 2026-11 起逐路由对齐：同文案、同功能、同 endfield 视觉；差异仅限平台固有限制（内嵌无图标字体、图表用简化条形图、WebUI 密码/自定义 CSS 等仅独立版有意义）。
+> 除独立 WebUI（默认 `http://127.0.0.1:7833`）外，插件还提供 **AstrBot 官方插件页内嵌版**（AstrBot 插件管理页点开即用，走 `page/*` 桥接，无独立端口）。两套界面逐路由对齐：同文案、同功能、同 endfield 视觉；差异仅限平台固有限制（内嵌无图标字体、图表用简化条形图、WebUI 密码/自定义 CSS 等仅独立版有意义）。
 - [开发指南](development.md): 本地开发、测试、添加服务/接口/表、日志和提交约束。
 
 ## 核心结论
@@ -53,8 +53,13 @@ AstrBot 自主学习插件的实现文档和使用文档。
 - `services/hooks/llm_hook_handler.py`: LLM 请求上下文注入。
 - `services/database/sqlalchemy_database_manager.py`: 数据库 DomainRouter。
 - `core/database/engine.py`: Async SQLAlchemy 引擎、建表和轻量迁移。
+- `models/orm/`: ORM 表定义，统一导出到 `Base.metadata`。
+- `repositories/`: Facade 实际实例化的数据访问类。
+- `webui/blueprints/`, `webui/services/`: WebUI 路由层与业务服务层。
+- `pages/`, `core/page_api.py`: AstrBot 内嵌插件页与其只读 API 桥。
+- `web_src/`: Dashboard 前端源码（Solid.js，`pnpm build` 产出 `web_res/static/dashboard/`）。
 - `webui/services/integration_service.py`: 功能融合状态、外部面板和开发 API 列表。
-- `webui/manager.py`, `webui/server.py`, `webui/app.py`: WebUI 生命周期和 Quart 应用。
+- `webui/manager.py`, `webui/server.py`, `webui/app.py`: WebUI 生命周期与 FastAPI 应用（`webui/compat.py` 提供 Quart 风格蓝图 API）。
 
 ## 运行链路总览
 
@@ -82,10 +87,8 @@ flowchart TD
 
 ## 不纳入文档维护范围
 
-- `coverage.xml`
-- `data/`
-- `vendor/`
-- `.agents/`
-- `skills-lock.json`
+- `coverage.xml` / `htmlcov/` / `.coverage`（覆盖率产物）
+- `data/`（测试与运行时残留）
+- `web_res/static/dashboard/assets/`（前端构建产物，须提交但不手写文档）
 
-这些文件不是主线源码文档的一部分。
+这些不是主线源码文档的一部分。

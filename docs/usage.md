@@ -1,6 +1,6 @@
 # 使用指南
 
-本文按当前代码行为描述。当前 WebUI 免密访问，打开 Dashboard 后直接进入页面。
+本文按当前代码行为描述。WebUI 默认免密，打开 Dashboard 直接进入页面，但免密模式仅允许本机访问；局域网/公网访问需开启 `enable_webui_password` 并设置密码。
 
 ## 安装
 
@@ -25,10 +25,12 @@ AstrBot 4.25 起在导入插件前安装 `requirements.txt` 中缺少的运行�
 
 依赖档位:
 
-| 档位 | 用途 |
-| --- | --- |
-| 基础能力依赖 | WebUI、SQLite/PostgreSQL、人格审查、黑话学习、表达方式学习 |
-| 全能力依赖 | 基础能力 + MySQL、监控指标、图谱、LightRAG、mem0 |
+| 档位 | `tier` | 用途 |
+| --- | --- | --- |
+| 基础能力依赖 | `basic` | WebUI（FastAPI/uvicorn）、SQLite/PostgreSQL、黑话分词、人格审查、表达方式学习 |
+| 全能力依赖 | `full` | 基础能力 + MySQL、监控指标、图谱与 ML 分析、LightRAG、mem0 |
+
+包清单的权威定义在 `webui/blueprints/config.py::DEPENDENCY_TIERS`。
 
 依赖安装接口只接受 WebUI 明确确认后的请求:
 
@@ -62,7 +64,7 @@ WebUI 相关配置:
 - `web_interface_host`
 - `web_interface_port`
 
-修改 host/port 后需要重启插件。
+修改 host/port 后 WebUI 会热同步（停旧 server 再按新值重建），不需要重启插件。
 
 远程服务器 / Docker 容器环境下的端口映射、防火墙与安全组放行、WebUI 密码与 SSH 隧道访问，见 [远程部署与连接指南](webui-remote-deployment.md)。内嵌面板则通过 AstrBot 管理面板（默认 `http://127.0.0.1:6185`）的插件管理进入，无需额外端口。
 
@@ -172,12 +174,19 @@ MySQL:
 | `/stop_learning` | 停止学习 |
 | `/force_learning` | 强制执行一次学习 |
 | `/remember <引用或上下文> => <表达示例>` | 手动记住对话上下文，并链入表达方式和对话示例 |
+| `/clean_rag_cache [群号]` | 清理 LightRAG LLM 响应缓存（省略群号清全部） |
 | `/affection_status` | 查看好感度状态 |
 | `/set_mood <类型>` | 设置 Bot 情绪 |
 
+### 好感度只读查询工具（LLM tool）
+
+`query_affection` 查询数据库中的本人分数或当前群排行，不请求模型、不修改分数。普通成员只能查询本人；排行和他人查询需全局管理员，跨群查询仅限管理员私聊明确指定机器人已加入的群号。查询沿用现有 `affection_scope`，不迁移或合并历史记录。
+
+该工具独立于通用 `enable_llm_hooks`，不会为查询开启社交分析或人格学习。数据库未就绪、查询失败和缺少记录分别返回状态；同分用户并列，未记录成员不按零分排名。排行默认返回前 10 名，`limit=1` 至 `20` 返回前 N 名；管理员要求完整榜单时使用 `mode=ranking`、`limit=0`，返回当前作用域全部已有记录。
+
 ## Dashboard 使用
 
-Dashboard 共 14 个路由（模块入口 / 总览 / AI 巡检 / 运行监控 / 审查队列 / 黑话学习 / 表达学习 / 人格学习 / 影子模式 / 情绪中枢 / 学习内容 / 图谱 / 功能融合 / 设置），**独立 WebUI 与 AstrBot 内嵌插件页逐路由一致**（同文案、同功能、同快捷键与确认流程），任选其一使用即可。带功能区标注的界面截图见 [README](../README.md#webui-dashboard)。
+Dashboard 共 14 个路由（模块入口 / 总览 / AI 巡检 / 运行监控 / 审查队列 / 黑话学习 / 表达学习 / 人格学习 / 影子模式 / 情绪中枢 / 学习内容 / 图谱 / 功能融合 / 设置），**独立 WebUI 与 AstrBot 内嵌插件页逐路由一致**，任选其一使用即可（平台固有限制见 [文档索引](README.md#文档列表)）。带功能区标注的界面截图见 [README](../README.md#webui-dashboard)。
 
 ### 模块入口与总览
 
@@ -293,7 +302,7 @@ Dashboard 支持:
 1. `enable_web_interface=True`
 2. 端口 `7833` 是否被占用。
 3. AstrBot 日志中是否有 `[WebUI] Web服务器启动成功`。
-4. 如果改过 host/port，重启插件。
+4. 如果改过 host/port，确认 WebUI 已按新地址重建（看启动日志）。
 
 ### AstrBot 面板里的插件页报「数据库管理器未初始化」
 
@@ -351,4 +360,4 @@ AstrBot 官方面板页只依赖插件的 `ServiceContainer`，不依赖 7833 �
 
 ### 修改配置后没变化
 
-数据库、WebUI host/port、数据目录等配置需要重启。日志等级和大部分学习阈值可立即生效。
+数据库连接参数、数据目录、周期学习巡检开关、黑话联网释义厂商/Key 需要重启。WebUI host/port 热同步，日志等级和大部分学习阈值可立即生效。

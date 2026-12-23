@@ -7,7 +7,6 @@ import time
 import json
 import math
 from typing import Dict, List, Optional, Tuple, Any
-from datetime import datetime
 from dataclasses import dataclass, asdict
 from collections import Counter
 
@@ -18,18 +17,13 @@ except ImportError:
 
 from astrbot.api import logger
 
-from ...core.interfaces import MessageData
 from ...core.framework_llm_adapter import FrameworkLLMAdapter
 from ...config import PluginConfig
 from ...utils.cache_manager import get_cache_manager, async_cached
 from ...utils.task_scheduler import get_task_scheduler
 
 # 导入 Repository
-from ...repositories import (
-    MemoryRepository,
-    MemoryEmbeddingRepository,
-    MemorySummaryRepository
-)
+from ...repositories import MemoryRepository
 
 
 class SimpleGraph:

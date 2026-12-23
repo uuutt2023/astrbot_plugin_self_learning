@@ -8,20 +8,12 @@ from typing import Tuple, Dict, Any, Optional
 
 from astrbot.api import logger
 
-try:
-    from ...utils.security_utils import (
-        PasswordHasher,
-        login_attempt_tracker,
-        SecurityValidator,
-        verify_password_with_migration,
-    )
-except ImportError:
-    from utils.security_utils import (
-        PasswordHasher,
-        login_attempt_tracker,
-        SecurityValidator,
-        verify_password_with_migration,
-    )
+from ...utils.security_utils import (
+    PasswordHasher,
+    login_attempt_tracker,
+    SecurityValidator,
+    verify_password_with_migration,
+)
 
 
 PASSWORDLESS_PASSWORD_CONFIG = {"must_change": False}
@@ -33,16 +25,6 @@ DEFAULT_PASSWORD_CONFIG = PASSWORDLESS_PASSWORD_CONFIG.copy()
 def is_webui_password_enabled(plugin_config) -> bool:
     """Return whether WebUI password auth is explicitly enabled."""
     return getattr(plugin_config, "enable_webui_password", False) is True
-
-
-def hash_password_with_salt(password: str) -> Dict[str, Any]:
-    """Compatibility wrapper for callers/tests that patch the legacy helper."""
-    password_hash, salt = PasswordHasher.hash_password(password)
-    return {
-        "password_hash": password_hash,
-        "salt": salt,
-        "algorithm": PasswordHasher.ALGORITHM,
-    }
 
 
 def validate_password_strength(password: str):

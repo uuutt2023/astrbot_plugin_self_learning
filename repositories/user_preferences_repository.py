@@ -3,15 +3,12 @@
 """
 import time
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_, func
-from typing import List, Optional, Dict, Any
+from sqlalchemy import select, and_
+from typing import Optional, Dict, Any
 
 from astrbot.api import logger
 from .base_repository import BaseRepository
-try:
-    from ..models.orm.social_relation import UserPreferences
-except ImportError:
-    from models.orm.social_relation import UserPreferences
+from ..models.orm.social_relation import UserPreferences
 
 
 class UserPreferencesRepository(BaseRepository[UserPreferences]):
@@ -82,58 +79,3 @@ class UserPreferencesRepository(BaseRepository[UserPreferences]):
             await self.session.rollback()
             logger.error(f"[UserPreferencesRepository] 保存偏好失败: {e}")
             return None
-
-    async def get_by_user(self, user_id: str) -> List[UserPreferences]:
-        """
-        获取用户在所有群组的偏好
-
-        Args:
-            user_id: 用户 ID
-
-        Returns:
-            List[UserPreferences]: 偏好列表
-        """
-        try:
-            stmt = select(UserPreferences).where(
-                UserPreferences.user_id == user_id
-            )
-            result = await self.session.execute(stmt)
-            return list(result.scalars().all())
-        except Exception as e:
-            logger.error(f"[UserPreferencesRepository] 获取用户偏好失败: {e}")
-            return []
-
-    async def get_by_group(self, group_id: str) -> List[UserPreferences]:
-        """
-        获取群组内所有用户的偏好
-
-        Args:
-            group_id: 群组 ID
-
-        Returns:
-            List[UserPreferences]: 偏好列表
-        """
-        try:
-            stmt = select(UserPreferences).where(
-                UserPreferences.group_id == group_id
-            )
-            result = await self.session.execute(stmt)
-            return list(result.scalars().all())
-        except Exception as e:
-            logger.error(f"[UserPreferencesRepository] 获取群组偏好失败: {e}")
-            return []
-
-    async def count_all(self) -> int:
-        """
-        统计偏好总数
-
-        Returns:
-            int: 偏好数量
-        """
-        try:
-            stmt = select(func.count()).select_from(UserPreferences)
-            result = await self.session.execute(stmt)
-            return result.scalar() or 0
-        except Exception as e:
-            logger.error(f"[UserPreferencesRepository] 统计偏好失败: {e}")
-            return 0

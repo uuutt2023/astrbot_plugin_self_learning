@@ -3,17 +3,13 @@
 """
 import time
 import json
-from typing import Dict, List, Optional, Any
+from typing import Dict, Optional, Any
 
 
 from ._base import BaseFacade
 from sqlalchemy import and_, select
-try:
-    from ....repositories.emotion_profile_repository import EmotionProfileRepository
-    from ....models.orm.psychological import EmotionProfile
-except ImportError:
-    from repositories.emotion_profile_repository import EmotionProfileRepository
-    from models.orm.psychological import EmotionProfile
+from ....repositories.emotion_profile_repository import EmotionProfileRepository
+from ....models.orm.psychological import EmotionProfile
 
 
 class PsychologicalFacade(BaseFacade):

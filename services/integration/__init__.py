@@ -12,9 +12,7 @@ from typing import Any
 
 
 _EXPORTS = {
-    "MaiBotIntegrationFactory": ".maibot_integration_factory",
     "MaiBotStyleAnalyzer": ".maibot_adapters",
-    "MaiBotLearningStrategy": ".maibot_adapters",
     "MaiBotQualityMonitor": ".maibot_adapters",
     "MaiBotEnhancedLearningManager": ".maibot_enhanced_learning_manager",
     "MaiBotLearningImporter": ".maibot_learning_importer",
@@ -24,7 +22,6 @@ _EXPORTS = {
     "KnowledgeGraphManager": ".knowledge_graph_manager",
     "LightRAGKnowledgeManager": ".lightrag_knowledge_manager",
     "Mem0MemoryManager": ".mem0_memory_manager",
-    "TrainingDataExporter": ".training_data_exporter",
 }
 
 __all__ = list(_EXPORTS)

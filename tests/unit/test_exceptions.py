@@ -9,7 +9,7 @@ Tests the exception class inheritance chain and instantiation:
 """
 import pytest
 
-from exceptions import (
+from astrbot_plugin_self_learning.exceptions import (
     SelfLearningError,
     ConfigurationError,
     MessageCollectionError,
@@ -23,11 +23,17 @@ from exceptions import (
     ResponseError,
     BackupError,
     ExpressionLearningError,
-    MemoryGraphError,
     TimeDecayError,
     MessageAnalysisError,
     KnowledgeGraphError,
 )
+import sys
+from pathlib import Path
+
+PACKAGE_ROOT = Path(__file__).resolve().parents[2]
+PARENT = PACKAGE_ROOT.parent
+if str(PARENT) not in sys.path:
+    sys.path.insert(0, str(PARENT))
 
 
 @pytest.mark.unit
@@ -51,8 +57,7 @@ class TestExceptionHierarchy:
         ResponseError,
         BackupError,
         ExpressionLearningError,
-        MemoryGraphError,
-        TimeDecayError,
+            TimeDecayError,
         MessageAnalysisError,
         KnowledgeGraphError,
     ])
@@ -73,8 +78,7 @@ class TestExceptionHierarchy:
         ResponseError,
         BackupError,
         ExpressionLearningError,
-        MemoryGraphError,
-        TimeDecayError,
+            TimeDecayError,
         MessageAnalysisError,
         KnowledgeGraphError,
     ])

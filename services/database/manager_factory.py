@@ -2,17 +2,12 @@
 统一管理器工厂
 根据配置自动创建增强型或原始管理器
 """
-from typing import Optional, Union
+from typing import Optional
 from astrbot.api import logger
 
-try:
-    from ...config import PluginConfig
-    from ...core.interfaces import IDataStorage
-    from ...core.framework_llm_adapter import FrameworkLLMAdapter
-except ImportError:
-    from config import PluginConfig
-    from core.interfaces import IDataStorage
-    from core.framework_llm_adapter import FrameworkLLMAdapter
+from ...config import PluginConfig
+from ...core.interfaces import IDataStorage
+from ...core.framework_llm_adapter import FrameworkLLMAdapter
 
 
 class ManagerFactory:

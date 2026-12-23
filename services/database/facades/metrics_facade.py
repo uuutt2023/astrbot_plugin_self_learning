@@ -2,27 +2,18 @@
 指标聚合 Facade — 跨域统计指标的业务入口
 """
 import time
-from typing import Dict, List, Optional, Any
+from typing import Dict, Any
 
 
 from ._base import BaseFacade
-from sqlalchemy import and_, func, select
-try:
-    from ....models.orm.learning import (
-        LearningBatch,
-        PersonaLearningReview,
-        StyleLearningPattern,
-        StyleLearningReview,
-    )
-    from ....models.orm.message import BotMessage, FilteredMessage, RawMessage
-except ImportError:
-    from models.orm.learning import (
-        LearningBatch,
-        PersonaLearningReview,
-        StyleLearningPattern,
-        StyleLearningReview,
-    )
-    from models.orm.message import BotMessage, FilteredMessage, RawMessage
+from sqlalchemy import func, select
+from ....models.orm.learning import (
+    LearningBatch,
+    PersonaLearningReview,
+    StyleLearningPattern,
+    StyleLearningReview,
+)
+from ....models.orm.message import BotMessage, FilteredMessage, RawMessage
 
 
 class MetricsFacade(BaseFacade):

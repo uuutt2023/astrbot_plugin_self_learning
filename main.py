@@ -8,7 +8,7 @@ import shutil
 import json
 from tempfile import TemporaryDirectory
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Any, Dict, Optional
 from dataclasses import dataclass
 from sys import maxsize
 
@@ -16,6 +16,7 @@ from astrbot.api import AstrBotConfig
 from astrbot.api import logger
 from astrbot.api.event import AstrMessageEvent
 from astrbot.api.event import filter
+from astrbot.api.platform import MessageType
 from astrbot.api.provider import ProviderRequest
 from astrbot.api.star import Context, Star, StarTools
 
@@ -26,6 +27,7 @@ except ImportError:  # 内部路径变动时由 StarTools 推导数据根，不�
 
 from .config import (
     DEFAULT_DATA_DIR,
+    LEGACY_DEFAULT_DATA_DIRS,
     PLUGIN_NAME,
     PluginConfig,
     normalize_identifier_list,
@@ -36,6 +38,7 @@ from .config import (
 from .core.plugin_lifecycle import PluginLifecycle
 from .affection_query import add_guidance as add_affection_guidance, query as query_affection_snapshot
 from .services.hooks.perf_tracker import PerfTracker
+from .services.integration.delegation.reply import resolve_should_reply
 from .services.monitoring.instrumentation import monitored, reset_trace_context
 from .services.learning.sample_filter import (
     extract_learning_event_metadata,
@@ -46,27 +49,15 @@ from .statics.messages import StatusMessages, FileNames
 from .utils.framework_compat import compatibility_notes, supports_plugin_services
 
 
-def _safe(value: object) -> str:
-    """将任意值转为对 GBK 控制台安全的字符串。
-
-    Windows 中文版默认控制台编码为 GBK，logger 输出包含 emoji 或
-    生僻 Unicode 时会抛出 UnicodeEncodeError。此函数将不可编码
-    字符替换为 ``?``，保证日志不会因编码问题而中断。
-    """
-    try:
-        s = str(value)
-        s.encode("gbk")
-        return s
-    except (UnicodeEncodeError, UnicodeDecodeError):
-        return s.encode("gbk", errors="replace").decode("gbk")
-
-
 def _migrate_legacy_data_dir(plugin_data_dir: str) -> None:
     """Copy the previous default storage into the host directory if empty."""
     target = Path(plugin_data_dir)
     astrbot_data_path = target.parent.parent
     legacy_candidates = [
         Path(DEFAULT_DATA_DIR).resolve(),
+        # 宿主 plugin_data 下的历史默认目录（插件更名后旧数据仍在旧名目录）
+        astrbot_data_path / "plugin_data" / PLUGIN_NAME,
+        *(Path(d).resolve() for d in LEGACY_DEFAULT_DATA_DIRS),
         astrbot_data_path / "self_learning_data",
         Path("data", "self_learning_data").resolve(),
     ]
@@ -510,7 +501,7 @@ class SelfLearningPlugin(Star):
             cmd_filter = getattr(self, '_command_filter', None)
             is_command = bool(cmd_filter and cmd_filter.is_astrbot_command(event))
             if (
-                event.is_at_or_wake_command
+                (event.is_at_or_wake_command or self._reply_delegate_enabled())
                 and self.plugin_config
                 and self.plugin_config.enable_affection_system
                 and pipeline
@@ -518,7 +509,9 @@ class SelfLearningPlugin(Star):
                 and not is_command
             ):
                 self._track_task(asyncio.create_task(
-                    pipeline.process_affection(group_id, sender_id, message_text)
+                    self._process_affection(
+                        pipeline, group_id, sender_id, message_text, event
+                    )
                 ))
 
             if not self.plugin_config or not self.plugin_config.enable_message_capture:
@@ -554,6 +547,82 @@ class SelfLearningPlugin(Star):
 
         except Exception as e:
             logger.error(StatusMessages.MESSAGE_COLLECTION_ERROR.format(error=e), exc_info=True)
+
+    def _reply_delegate(self) -> Any:
+        """返回回复判断委托网关；未开启时为 None。"""
+        host = getattr(self, "service_delegation", None)
+        if host is None:
+            return None
+        delegate = getattr(host, "reply", None)
+        if delegate is None or not getattr(delegate, "enabled", False):
+            return None
+        return delegate
+
+    def _reply_delegate_enabled(self) -> bool:
+        """是否启用了回复判断委托（用于避免在关闭时产生额外任务）。"""
+        return self._reply_delegate() is not None
+
+    @monitored
+    async def _process_affection(
+        self,
+        pipeline: Any,
+        group_id: str,
+        sender_id: str,
+        message_text: str,
+        event: AstrMessageEvent,
+    ) -> None:
+        """好感度分析（后台任务）。
+
+        上游只在「被 @ 或唤醒」时分析好感度。开启回复判断委托后，
+        未被点名但 angel_heart 判断 Bot 应当回应的消息也会纳入分析；
+        明确 @ / 唤醒的消息一律照旧分析，委托不可用时行为与上游一致。
+        """
+        try:
+            if not event.is_at_or_wake_command:
+                engaged = await self._resolve_delegated_engagement(
+                    group_id, sender_id, message_text, event
+                )
+                if not engaged:
+                    return
+            await pipeline.process_affection(group_id, sender_id, message_text)
+        except Exception as e:
+            logger.error(f"好感度分析失败: {e}", exc_info=True)
+
+    async def _resolve_delegated_engagement(
+        self,
+        group_id: str,
+        sender_id: str,
+        message_text: str,
+        event: AstrMessageEvent,
+    ) -> bool:
+        """询问 angel_heart 这条消息是否值得 Bot 回应。
+
+        委托未开启、服务不可用、返回数据不可识别时返回 False，
+        即保持上游「只有被 @ 或唤醒才分析好感度」的原有行为。
+        """
+        delegate = self._reply_delegate()
+        if delegate is None:
+            return False
+        try:
+            decided, verdict = await resolve_should_reply(
+                delegate,
+                group_id=group_id,
+                user_id=sender_id,
+                message=message_text,
+                is_group=event.get_message_type() == MessageType.GROUP_MESSAGE,
+            )
+        except Exception as e:
+            logger.warning(
+                f"[服务委托] 调用回复判断服务失败，回退本地判断: {type(e).__name__}: {e}"
+            )
+            return False
+        if decided is None:
+            return False
+        logger.info(
+            f"[服务委托] 已委托 angel_heart 判断是否回应：should_reply={decided}"
+            f"（策略: {(verdict or {}).get('reply_strategy') or '未说明'}）"
+        )
+        return bool(decided)
 
     @monitored
     async def _process_learning_message(
@@ -740,3 +809,4 @@ class SelfLearningPlugin(Star):
             return
         async for result in self._command_handlers.set_mood(event):
             yield result
+

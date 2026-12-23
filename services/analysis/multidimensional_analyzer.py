@@ -5,8 +5,8 @@ import re
 import json
 import time
 import asyncio # 确保 asyncio 导入
-from typing import Dict, List, Optional, Any, Set
-from datetime import datetime, timedelta
+from typing import Dict, List, Optional, Any
+from datetime import datetime
 from dataclasses import dataclass, asdict
 from collections import defaultdict, Counter
 
@@ -33,7 +33,6 @@ from astrbot.api.event import AstrMessageEvent
 
 from ...config import PluginConfig
 
-from ...exceptions import StyleAnalysisError
 
 from ...core.framework_llm_adapter import FrameworkLLMAdapter # 导入框架适配器
 
@@ -167,10 +166,7 @@ class MultidimensionalAnalyzer:
                 logger.warning(f"从数据库加载社交关系失败: {e}")
             
             # 初始化分析缓存(使用TTLCache替代无界dict，防止内存泄漏)
-            try:
-                from ...utils.cache_manager import TTLCache as _TTLCache
-            except ImportError:
-                from utils.cache_manager import TTLCache as _TTLCache
+            from ...utils.cache_manager import TTLCache as _TTLCache
             self._emotional_cache = _TTLCache(maxsize=2000, ttl=900)
             self._style_cache = _TTLCache(maxsize=2000, ttl=1800)
 
@@ -381,51 +377,6 @@ class MultidimensionalAnalyzer:
         else:
             logger.warning("提炼模型未配置，无法进行消息质量评分，返回默认评分")
             return default_scores
-
-    def _debug_dict_keys(self, data: Dict, context_name: str = "") -> Dict:
-        """调试字典键，确保没有tuple键"""
-        try:
-            import json
-            from collections import Counter
-            
-            # 递归清理数据结构
-            def clean_data(obj):
-                if isinstance(obj, Counter):
-                    # Counter转换为普通字典
-                    return dict(obj)
-                elif isinstance(obj, dict):
-                    # 清理字典的键和值
-                    cleaned = {}
-                    for key, value in obj.items():
-                        # 确保键是可序列化的基本类型
-                        if isinstance(key, (tuple, list, set)):
-                            clean_key = str(key)
-                        elif key is None:
-                            clean_key = "null"
-                        else:
-                            clean_key = key
-                        
-                        cleaned[clean_key] = clean_data(value)
-                    return cleaned
-                elif isinstance(obj, (list, tuple)):
-                    return [clean_data(item) for item in obj]
-                elif hasattr(obj, '__dict__'):
-                    # 处理自定义对象
-                    return clean_data(obj.__dict__)
-                else:
-                    return obj
-            
-            cleaned_data = clean_data(data)
-            
-            # 尝试序列化以确认没有问题
-            json.dumps(cleaned_data)
-            return cleaned_data
-            
-        except TypeError as e:
-            logger.error(f"JSON序列化错误在 {context_name}: {e}")
-            logger.error(f"问题数据类型: {type(data)}")
-            # 返回空字典避免崩溃
-            return {}
 
     def _clean_user_profiles(self):
         """清理user_profiles中的问题数据"""

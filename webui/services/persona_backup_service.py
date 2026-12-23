@@ -1,22 +1,16 @@
 """
 人格备份 WebUI 服务 - 封装备份列表、详情、恢复与删除。
 """
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 from astrbot.api import logger
 
 from .persona_service import _optional_container_attr
 
-try:
-    from ...utils.persona_selection import (
-        resolve_target_persona,
-        resolve_target_persona_from_web,
-    )
-except ImportError:
-    from utils.persona_selection import (
-        resolve_target_persona,
-        resolve_target_persona_from_web,
-    )
+from ...utils.persona_selection import (
+    resolve_target_persona,
+    resolve_target_persona_from_web,
+)
 
 
 class PersonaBackupService:

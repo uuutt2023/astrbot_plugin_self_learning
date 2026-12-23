@@ -21,10 +21,7 @@ import os
 import json
 from pathlib import Path
 
-try:
-    from ...models.orm import Base
-except ImportError:
-    from models.orm import Base
+from ...models.orm import Base
 
 
 class DatabaseEngine:
@@ -269,18 +266,6 @@ class DatabaseEngine:
                     )
                     logger.debug(f"[DatabaseEngine] 为引擎 {engine_id} 创建会话工厂")
         return self._loop_session_factories[engine_id]
-
-    def _create_session_factory(self):
-        """创建主会话工厂（保持向后兼容）"""
-        if not self.session_factory:
-            self.session_factory = async_sessionmaker(
-                self.engine,
-                class_=AsyncSession,
-                expire_on_commit=False,
-                autoflush=False,
-                autocommit=False,
-            )
-            logger.debug("[DatabaseEngine] 会话工厂创建成功")
 
     async def create_tables(self, enable_auto_migration: bool = False):
         """
@@ -832,26 +817,3 @@ class DatabaseEngine:
 
 
 # 便捷函数
-
-def create_database_engine(database_url: str, echo: bool = False) -> DatabaseEngine:
-    """
-    创建数据库引擎（便捷函数）
-
-    Args:
-        database_url: 数据库连接 URL
-        echo: 是否打印 SQL 语句
-
-    Returns:
-        DatabaseEngine: 数据库引擎实例
-
-    Examples:
-        # SQLite
-        engine = create_database_engine('sqlite:///data/database.db')
-
-        # MySQL
-        engine = create_database_engine('mysql+aiomysql://user:pass@localhost/db')
-
-        # PostgreSQL
-        engine = create_database_engine('postgresql+asyncpg://user:pass@localhost/db')
-    """
-    return DatabaseEngine(database_url, echo)

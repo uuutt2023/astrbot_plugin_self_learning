@@ -6,20 +6,24 @@ Tests the core data classes, enums, and interface definitions:
 - AnalysisResult dataclass construction and defaults
 - PersonaUpdateRecord dataclass construction and defaults
 - ServiceLifecycle enum values
-- LearningStrategyType enum values
 - AnalysisType enum values
 """
 import pytest
-from unittest.mock import MagicMock
 
-from core.interfaces import (
+from astrbot_plugin_self_learning.core.interfaces import (
     ServiceLifecycle,
     MessageData,
     AnalysisResult,
     PersonaUpdateRecord,
-    LearningStrategyType,
     AnalysisType,
 )
+import sys
+from pathlib import Path
+
+PACKAGE_ROOT = Path(__file__).resolve().parents[2]
+PARENT = PACKAGE_ROOT.parent
+if str(PARENT) not in sys.path:
+    sys.path.insert(0, str(PARENT))
 
 
 @pytest.mark.unit
@@ -207,23 +211,6 @@ class TestServiceLifecycleEnum:
     def test_enum_count(self):
         """Test the total number of lifecycle states."""
         assert len(ServiceLifecycle) == 6
-
-
-@pytest.mark.unit
-@pytest.mark.core
-class TestLearningStrategyTypeEnum:
-    """Test LearningStrategyType enum."""
-
-    def test_all_strategies_exist(self):
-        """Test all expected strategy types exist."""
-        assert LearningStrategyType.PROGRESSIVE.value == "progressive"
-        assert LearningStrategyType.BATCH.value == "batch"
-        assert LearningStrategyType.REALTIME.value == "realtime"
-        assert LearningStrategyType.HYBRID.value == "hybrid"
-
-    def test_enum_count(self):
-        """Test the total number of strategy types."""
-        assert len(LearningStrategyType) == 4
 
 
 @pytest.mark.unit

@@ -6,7 +6,7 @@
 
 让 AstrBot 在群聊中持续采集、学习、审查并注入上下文，使 Bot 逐步具备表达风格、群组黑话、社交关系、长期记忆和人格演化能力。
 
-[![Version](https://img.shields.io/badge/version-5.0.5-blue.svg)](https://github.com/NickCharlie/astrbot_plugin_self_learning)
+[![Version](https://img.shields.io/badge/version-6.0.1-blue.svg)](https://github.com/NickCharlie/astrbot_plugin_self_learning)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-green.svg)](LICENSE)
 [![AstrBot](https://img.shields.io/badge/AstrBot-%3E%3D4.11.4-orange.svg)](https://github.com/Soulter/AstrBot)
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/)
@@ -103,8 +103,8 @@ flowchart TB
     end
 
     subgraph WebUI["WebUI"]
-        Quart["Quart API"]
-        Dashboard["Dashboard 静态页面"]
+        Quart["FastAPI + Quart 风格蓝图"]
+        Dashboard["Dashboard SPA"]
         Graphs["图谱与审查界面"]
     end
 
@@ -190,19 +190,9 @@ git clone https://github.com/NickCharlie/astrbot_plugin_self_learning.git astrbo
 
 ### 依赖安装
 
-AstrBot 4.25 起会在导入插件前安装 `requirements.txt` 中缺少的运行依赖。需要外部数据库、监控或 V2 引擎等功能时，可在 Self Learning 面板的全量设置页按需安装对应依赖。
+AstrBot 4.25 起会在导入插件前安装 `requirements.txt` 中缺少的运行依赖。需要外部数据库、监控或 V2 引擎等功能时，在 Self Learning 面板的全量设置页按需安装「基础能力依赖」或「全能力依赖」。
 
-依赖安装接口只接受 WebUI 明确确认后的请求：
-
-```json
-{"manual_confirmed": true, "source": "webui_settings"}
-```
-
-如果部署环境禁止 WebUI 安装依赖：
-
-```powershell
-$env:ASTRBOT_ENABLE_WEB_DEP_INSTALL="false"
-```
+档位划分、确认机制与禁用开关见 [使用指南](docs/usage.md#依赖安装)。
 
 ### 访问 WebUI
 
@@ -235,7 +225,7 @@ Provider 未配置时插件仍可加载，但 LLM 相关功能会降级并写入
 插件提供**两套视觉与功能一致**的管理界面（endfield 设计语言：纸白/炭墨底、信号黄动作标记、方角工程面板，支持亮/暗主题与 reduced-motion）：
 
 - **独立 WebUI**：`http://127.0.0.1:7833`（可在配置中改端口/监听地址/登录密码）
-- **内嵌插件页**：AstrBot 插件管理页直接打开，经官方 `page/*` 桥接通信，无需额外端口。自 2026-11 起与独立版逐路由对齐——同文案、同功能、同交互；差异仅限平台固有限制（内嵌无图标字体、图表用简化条形图、WebUI 密码与自定义 CSS 仅独立版有意义）
+- **内嵌插件页**：AstrBot 插件管理页直接打开，经官方 `page/*` 桥接通信，无需额外端口。与独立版逐路由对齐（同文案、同功能、同交互），差异仅限平台固有限制——详见 [文档索引](docs/README.md#文档列表)
 
 **模块入口首页**（①顶栏刷新/主题/设置 ②十四模块导航 ③指挥台与快捷入口 ④学习模块卡 ⑤系统入口卡实时读数）：
 
@@ -270,7 +260,7 @@ Provider 未配置时插件仍可加载，但 LLM 相关功能会降级并写入
 
 更多截图：[总览](image/数据统计页面.png) · [黑话学习](image/黑话学习页面.png) · [表达学习](image/对话风格学习页面.png) · [人格学习](image/人格管理页面.png) · [影子模式](image/影子模式页面.png) · [学习内容](image/学习内容页面.png) · [图谱](image/图谱页面.png) · [社交关系](image/社交关系页面.png) · [功能融合](image/功能融合页面.png) · [设置](image/设置页面.png)
 
-修改数据库类型、数据目录、WebUI host/port 后需要重启插件。日志等级和多数学习阈值可立即生效。
+修改数据库类型、数据目录后需要重启插件。WebUI host/port 会热同步，日志等级和多数学习阈值可立即生效。
 ---
 
 ## 数据库
@@ -307,6 +297,7 @@ Provider 未配置时插件仍可加载，但 LLM 相关功能会降级并写入
 | `/stop_learning` | 停止学习 |
 | `/force_learning` | 强制执行一次学习 |
 | `/remember <引用或上下文> => <表达示例>` | 手动记住对话上下文，并链入表达方式和对话示例 |
+| `/clean_rag_cache [群号]` | 清理 LightRAG LLM 响应缓存（省略群号清全部） |
 | `/affection_status` | 查看好感度状态 |
 | `/set_mood <类型>` | 设置 Bot 情绪 |
 
@@ -325,7 +316,7 @@ Provider 未配置时插件仍可加载，但 LLM 相关功能会降级并写入
 - `enable_web_interface=True`
 - 端口 `7833` 是否被占用
 - AstrBot 日志中是否有 Web 服务器启动成功信息
-- 修改 host/port 后是否已重启插件
+- 修改 host/port 后 WebUI 是否已按新地址重建（查看启动日志）
 
 ### 学不到内容
 
@@ -365,17 +356,7 @@ Provider 未配置时插件仍可加载，但 LLM 相关功能会降级并写入
 - [使用指南](docs/usage.md)
 - [开发指南](docs/development.md)
 
-关键源码入口：
-
-- `main.py`
-- `core/plugin_lifecycle.py`
-- `core/factory.py`
-- `services/learning/message_pipeline.py`
-- `services/core_learning/progressive_learning.py`
-- `services/hooks/llm_hook_handler.py`
-- `services/database/sqlalchemy_database_manager.py`
-- `core/database/engine.py`
-- `webui/manager.py`, `webui/server.py`, `webui/app.py`
+关键源码入口见 [文档索引](docs/README.md#关键源码入口)（单一清单，含各入口职责）。
 
 ---
 
@@ -441,10 +422,3 @@ Provider 未配置时插件仍可加载，但 LLM 相关功能会降级并写入
 [回到顶部](#astrbot-自主学习插件)
 
 </div>
-
-
-### 好感度只读查询工具
-
-`query_affection` 查询数据库中的本人分数或当前群排行，不请求模型、不修改分数。普通成员只能查询本人；排行和他人查询需全局管理员，跨群查询仅限管理员私聊明确指定机器人已加入的群号。查询沿用现有 `affection_scope`，不迁移或合并历史记录。
-
-该工具独立于通用 `enable_llm_hooks`，不会为查询开启社交分析或人格学习。数据库未就绪、查询失败和缺少记录分别返回状态；同分用户并列，未记录成员不按零分排名。排行默认返回前 10 名，`limit=1` 至 `20` 返回前 N 名；管理员要求完整榜单时使用 `mode=ranking`、`limit=0`，返回当前作用域全部已有记录。

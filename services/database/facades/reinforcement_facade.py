@@ -1,26 +1,17 @@
 """
 强化学习 Facade — 强化学习、人格融合、策略优化的业务入口
 """
-import time
-from typing import Dict, List, Optional, Any
+from typing import Dict, List, Any
 
 
 from ._base import BaseFacade
 from sqlalchemy import desc, select
-try:
-    from ....repositories.reinforcement_repository import (
-        ReinforcementLearningRepository,
-        PersonaFusionRepository,
-        StrategyOptimizationRepository,
-    )
-    from ....models.orm.performance import LearningPerformanceHistory
-except ImportError:
-    from repositories.reinforcement_repository import (
-        ReinforcementLearningRepository,
-        PersonaFusionRepository,
-        StrategyOptimizationRepository,
-    )
-    from models.orm.performance import LearningPerformanceHistory
+from ....repositories.reinforcement_repository import (
+    ReinforcementLearningRepository,
+    PersonaFusionRepository,
+    StrategyOptimizationRepository,
+)
+from ....models.orm.performance import LearningPerformanceHistory
 
 
 class ReinforcementFacade(BaseFacade):

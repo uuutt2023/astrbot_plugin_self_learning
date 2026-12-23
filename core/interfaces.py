@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from enum import Enum
 
 from astrbot.api.event import AstrMessageEvent
-from astrbot.api.star import Context
 
 
 class ServiceLifecycle(Enum):
@@ -121,20 +120,6 @@ class IStyleAnalyzer(ABC):
     @abstractmethod
     async def get_style_trends(self) -> Dict[str, Any]:
         """获取风格趋势分析"""
-        pass
-
-
-class ILearningStrategy(ABC):
-    """学习策略接口"""
-    
-    @abstractmethod
-    async def execute_learning_cycle(self, messages: List[MessageData]) -> AnalysisResult:
-        """执行学习周期"""
-        pass
-    
-    @abstractmethod
-    async def should_learn(self, context: Dict[str, Any]) -> bool:
-        """判断是否应该学习"""
         pass
 
 
@@ -278,11 +263,6 @@ class IServiceFactory(ABC):
         pass
     
     @abstractmethod
-    def create_learning_strategy(self, strategy_type: str) -> ILearningStrategy:
-        """创建学习策略"""
-        pass
-    
-    @abstractmethod
     def create_quality_monitor(self) -> IQualityMonitor:
         """创建质量监控器"""
         pass
@@ -332,18 +312,6 @@ class IAsyncService(ABC):
         pass
 
 
-class IConfigurable(Protocol):
-    """可配置接口协议"""
-    
-    def update_config(self, config: Dict[str, Any]) -> bool:
-        """更新配置"""
-        ...
-    
-    def get_config(self) -> Dict[str, Any]:
-        """获取配置"""
-        ...
-
-
 class IMetricsProvider(Protocol):
     """指标提供者协议"""
     
@@ -354,30 +322,6 @@ class IMetricsProvider(Protocol):
     def reset_metrics(self) -> None:
         """重置指标"""
         ...
-
-
-class ILearningSession(ABC):
-    """学习会话接口"""
-    
-    @abstractmethod
-    async def start_session(self, context: Dict[str, Any]) -> str:
-        """开始学习会话"""
-        pass
-    
-    @abstractmethod
-    async def add_message(self, session_id: str, message: MessageData) -> bool:
-        """添加消息到会话"""
-        pass
-    
-    @abstractmethod
-    async def complete_session(self, session_id: str) -> AnalysisResult:
-        """完成学习会话"""
-        pass
-    
-    @abstractmethod
-    async def abort_session(self, session_id: str) -> bool:
-        """中止学习会话"""
-        pass
 
 
 class IMLAnalyzer(ABC):
@@ -449,14 +393,6 @@ class IPersonaManagerUpdater(ABC):
 
 
 # 策略枚举
-class LearningStrategyType(Enum):
-    """学习策略类型"""
-    PROGRESSIVE = "progressive"
-    BATCH = "batch"
-    REALTIME = "realtime"
-    HYBRID = "hybrid"
-
-
 class AnalysisType(Enum):
     """分析类型"""
     STYLE = "style"
@@ -466,28 +402,4 @@ class AnalysisType(Enum):
     QUALITY = "quality"
 
 
-# 异常类型 (从 exceptions.py 导入，避免重复定义)
-try:
-    from ..exceptions import (
-        SelfLearningError,
-        ConfigurationError,
-        DataStorageError,
-        MessageCollectionError,
-        StyleAnalysisError,
-        PersonaUpdateError,
-        ModelAccessError,
-        LearningSchedulerError,
-        ServiceError,
-    )
-except ImportError:
-    from exceptions import (
-        SelfLearningError,
-        ConfigurationError,
-        DataStorageError,
-        MessageCollectionError,
-        StyleAnalysisError,
-        PersonaUpdateError,
-        ModelAccessError,
-        LearningSchedulerError,
-        ServiceError,
-    )
+# 异常类型 (从 exceptions.py 导入，避免重复定义)；core.__init__ 经此再导出

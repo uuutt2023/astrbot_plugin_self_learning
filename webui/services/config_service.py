@@ -24,12 +24,8 @@ from .auth_service import (
     validate_password_strength,
 )
 
-try:
-    from ...config import PLUGIN_NAME, get_config_cost_warnings, resolve_plugin_data_dir
-    from ...statics.messages import FileNames
-except ImportError:
-    from config import PLUGIN_NAME, get_config_cost_warnings, resolve_plugin_data_dir
-    from statics.messages import FileNames
+from ...config import PLUGIN_NAME, get_config_cost_warnings, resolve_plugin_data_dir
+from ...statics.messages import FileNames
 
 
 @lru_cache(maxsize=1)
@@ -619,19 +615,6 @@ class ConfigService:
                 continue
         return None
 
-    @staticmethod
-    def _field_group_index(schema_definition: Dict[str, Any]) -> Dict[str, str]:
-        field_to_group: Dict[str, str] = {}
-        for group_key, group_definition in schema_definition.items():
-            if not isinstance(group_definition, dict):
-                continue
-            items = group_definition.get("items", {})
-            if not isinstance(items, dict):
-                continue
-            for field_key in items:
-                field_to_group[field_key] = group_key
-        return field_to_group
-
     def _sync_astrbot_group_config(
         self,
         validated_config: Any,
@@ -809,10 +792,7 @@ class ConfigService:
             task.add_done_callback(background_tasks.discard)
 
     async def _apply_webui_manager_state(self, manager: Any) -> None:
-        try:
-            from ..manager import get_server_instance
-        except ImportError:
-            from webui.manager import get_server_instance
+        from ..manager import get_server_instance
 
         try:
             if not getattr(self.plugin_config, "enable_web_interface", False):

@@ -3,15 +3,12 @@
 """
 import time
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_, func
-from typing import List, Optional, Dict, Any
+from sqlalchemy import select, and_
+from typing import Optional, Dict, Any
 
 from astrbot.api import logger
 from .base_repository import BaseRepository
-try:
-    from ..models.orm.psychological import EmotionProfile
-except ImportError:
-    from models.orm.psychological import EmotionProfile
+from ..models.orm.psychological import EmotionProfile
 
 
 class EmotionProfileRepository(BaseRepository[EmotionProfile]):
@@ -82,58 +79,3 @@ class EmotionProfileRepository(BaseRepository[EmotionProfile]):
             await self.session.rollback()
             logger.error(f"[EmotionProfileRepository] 保存情绪画像失败: {e}")
             return None
-
-    async def get_by_group(self, group_id: str) -> List[EmotionProfile]:
-        """
-        获取群组内所有情绪画像
-
-        Args:
-            group_id: 群组 ID
-
-        Returns:
-            List[EmotionProfile]: 情绪画像列表
-        """
-        try:
-            stmt = select(EmotionProfile).where(
-                EmotionProfile.group_id == group_id
-            )
-            result = await self.session.execute(stmt)
-            return list(result.scalars().all())
-        except Exception as e:
-            logger.error(f"[EmotionProfileRepository] 获取群组情绪画像失败: {e}")
-            return []
-
-    async def get_by_user(self, user_id: str) -> List[EmotionProfile]:
-        """
-        获取用户在所有群组的情绪画像
-
-        Args:
-            user_id: 用户 ID
-
-        Returns:
-            List[EmotionProfile]: 情绪画像列表
-        """
-        try:
-            stmt = select(EmotionProfile).where(
-                EmotionProfile.user_id == user_id
-            )
-            result = await self.session.execute(stmt)
-            return list(result.scalars().all())
-        except Exception as e:
-            logger.error(f"[EmotionProfileRepository] 获取用户情绪画像失败: {e}")
-            return []
-
-    async def count_all(self) -> int:
-        """
-        统计情绪画像总数
-
-        Returns:
-            int: 画像数量
-        """
-        try:
-            stmt = select(func.count()).select_from(EmotionProfile)
-            result = await self.session.execute(stmt)
-            return result.scalar() or 0
-        except Exception as e:
-            logger.error(f"[EmotionProfileRepository] 统计画像失败: {e}")
-            return 0

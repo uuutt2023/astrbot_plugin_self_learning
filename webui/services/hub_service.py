@@ -9,7 +9,6 @@ from typing import Any, Dict, Optional
 
 from .graph_service import GraphService
 from .integration_service import IntegrationService
-from .learning_service import LearningService
 from .metrics_service import MetricsService
 from .persona_review_service import PersonaReviewService
 
@@ -309,14 +308,9 @@ class HubService:
             "metadata": payload.get("metadata") if isinstance(payload.get("metadata"), dict) else {},
         }
 
-        try:
-            from ...utils.learning_ignore_patterns import (
-                matches_learning_ignore_pattern,
-            )
-        except ImportError:
-            from utils.learning_ignore_patterns import (
-                matches_learning_ignore_pattern,
-            )
+        from ...utils.learning_ignore_patterns import (
+            matches_learning_ignore_pattern,
+        )
 
         if matches_learning_ignore_pattern(message):
             # 与 MessageCollector 的自定义忽略规则保持一致：命中后既不落库，
@@ -342,10 +336,7 @@ class HubService:
             if not getattr(self.config, "save_raw_messages", True):
                 collected = False
             else:
-                try:
-                    from ...core.interfaces import MessageData
-                except ImportError:
-                    from core.interfaces import MessageData
+                from ...core.interfaces import MessageData
 
                 collected = bool(
                     await self.database_manager.save_raw_message(
@@ -367,10 +358,7 @@ class HubService:
         if payload.get("process_v2", True):
             v2 = getattr(self.container, "v2_integration", None)
             if v2 and hasattr(v2, "process_message"):
-                try:
-                    from ...core.interfaces import MessageData
-                except ImportError:
-                    from core.interfaces import MessageData
+                from ...core.interfaces import MessageData
 
                 v2_message = MessageData(
                     sender_id=sender_id,

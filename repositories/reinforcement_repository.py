@@ -1,7 +1,7 @@
 """强化学习相关的Repository层"""
 import json
 import time
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, desc
 from astrbot.api import logger
@@ -13,18 +13,11 @@ def _serialize(value):
         return json.dumps(value, ensure_ascii=False)
     return value
 
-try:
-    from ..models.orm.reinforcement import (
-        ReinforcementLearningResult,
-        PersonaFusionHistory,
-        StrategyOptimizationResult
-    )
-except ImportError:
-    from models.orm.reinforcement import (
-        ReinforcementLearningResult,
-        PersonaFusionHistory,
-        StrategyOptimizationResult
-    )
+from ..models.orm.reinforcement import (
+    ReinforcementLearningResult,
+    PersonaFusionHistory,
+    StrategyOptimizationResult
+)
 
 
 class ReinforcementLearningRepository:
@@ -68,39 +61,6 @@ class ReinforcementLearningRepository:
             logger.error(f" 保存强化学习结果失败: {e}", exc_info=True)
             await self.session.rollback()
             return False
-
-    async def get_recent_results(
-        self,
-        group_id: str,
-        limit: int = 10
-    ) -> List[Dict[str, Any]]:
-        """
-        获取最近的强化学习结果
-
-        Args:
-            group_id: 群组ID
-            limit: 限制数量
-
-        Returns:
-            结果列表
-        """
-        try:
-            stmt = (
-                select(ReinforcementLearningResult)
-                .where(ReinforcementLearningResult.group_id == group_id)
-                .order_by(desc(ReinforcementLearningResult.timestamp))
-                .limit(limit)
-            )
-
-            result = await self.session.execute(stmt)
-            results = result.scalars().all()
-
-            return [r.to_dict() for r in results]
-
-        except Exception as e:
-            logger.error(f" 获取强化学习结果失败: {e}", exc_info=True)
-            return []
-
 
 class PersonaFusionRepository:
     """人格融合历史Repository"""
@@ -217,35 +177,3 @@ class StrategyOptimizationRepository:
             logger.error(f" 保存策略优化结果失败: {e}", exc_info=True)
             await self.session.rollback()
             return False
-
-    async def get_recent_optimizations(
-        self,
-        group_id: str,
-        limit: int = 10
-    ) -> List[Dict[str, Any]]:
-        """
-        获取最近的策略优化结果
-
-        Args:
-            group_id: 群组ID
-            limit: 限制数量
-
-        Returns:
-            结果列表
-        """
-        try:
-            stmt = (
-                select(StrategyOptimizationResult)
-                .where(StrategyOptimizationResult.group_id == group_id)
-                .order_by(desc(StrategyOptimizationResult.timestamp))
-                .limit(limit)
-            )
-
-            result = await self.session.execute(stmt)
-            results = result.scalars().all()
-
-            return [r.to_dict() for r in results]
-
-        except Exception as e:
-            logger.error(f" 获取策略优化结果失败: {e}", exc_info=True)
-            return []

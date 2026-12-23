@@ -1,80 +1,33 @@
 """
 Repository 层 - 数据访问对象
-提供对数据库的统一访问接口
+
+只保留领域 Facade 实际实例化的 Repository。Facade 直接写 SQL 的领域
+（黑话、人格权重、对话聚类等）不再保留空转的 Repository 包装。
 """
 
 from .base_repository import BaseRepository
 from .shadow_profile_repository import ShadowProfileRepository
 
-# 好感度相关
-from .affection_repository import (
-    AffectionRepository,
-    InteractionRepository,
-    ConversationHistoryRepository,
-    DiversityRepository
-)
+# 好感度
+from .affection_repository import AffectionRepository
 
-# 记忆相关
-from .memory_repository import (
-    MemoryRepository,
-    MemoryEmbeddingRepository,
-    MemorySummaryRepository
-)
+# 记忆
+from .memory_repository import MemoryRepository
 
-# 心理状态相关
+# 心理状态
 from .psychological_repository import (
     PsychologicalStateRepository,
     PsychologicalComponentRepository,
     PsychologicalHistoryRepository
 )
 
-# 社交关系相关
-from .social_repository import (
-    SocialProfileRepository,
-    SocialRelationComponentRepository,
-    SocialRelationHistoryRepository
-)
+# 社交关系
+from .social_repository import SocialRelationComponentRepository
 
-# 学习系统相关
-from .learning_repository import (
-    PersonaLearningReviewRepository,
-    StyleLearningReviewRepository,
-    StyleLearningPatternRepository,
-    InteractionRecordRepository,
-    LearningBatchRepository,
-    LearningSessionRepository,
-    LearningReinforcementFeedbackRepository,
-    LearningOptimizationLogRepository
-)
+# 学习系统
+from .learning_repository import StyleLearningReviewRepository
 
-# 人格系统相关
-from .persona_repository import (
-    PersonaDiversityScoreRepository,
-    PersonaAttributeWeightRepository,
-    PersonaEvolutionSnapshotRepository
-)
-
-# 消息与对话系统相关
-from .message_repository import (
-    ConversationContextRepository,
-    ConversationTopicClusteringRepository,
-    ConversationQualityMetricsRepository,
-    ContextSimilarityCacheRepository
-)
-
-# 黑话与表达系统相关
-from .jargon_repository import (
-    JargonRepository
-)
-from .jargon_expression_repository import (
-    JargonUsageFrequencyRepository,
-    ExpressionGenerationResultRepository,
-    AdaptiveResponseTemplateRepository
-)
-
-# --- Phase 1 新增 Repository ---
-
-# 原始消息/筛选消息/Bot消息
+# 消息三层
 from .raw_message_repository import RawMessageRepository
 from .filtered_message_repository import FilteredMessageRepository
 from .bot_message_repository import BotMessageRepository
@@ -91,87 +44,41 @@ from .bot_mood_repository import BotMoodRepository
 # 人格备份
 from .persona_backup_repository import PersonaBackupRepository
 
-# 知识图谱
-from .knowledge_graph_repository import (
-    KnowledgeEntityRepository,
-    KnowledgeRelationRepository,
-    KnowledgeParagraphHashRepository
+# 表达模式
+from .expression_repository import ExpressionPatternRepository
+
+# 对话目标
+from .conversation_goal_repository import ConversationGoalRepository
+
+# 强化学习
+from .reinforcement_repository import (
+    ReinforcementLearningRepository,
+    PersonaFusionRepository,
+    StrategyOptimizationRepository
 )
 
 __all__ = [
-    # 基础
     'BaseRepository',
-
-    # 好感度系统 (4个)
+    'ShadowProfileRepository',
     'AffectionRepository',
-    'InteractionRepository',
-    'ConversationHistoryRepository',
-    'DiversityRepository',
-
-    # 记忆系统 (3个)
     'MemoryRepository',
-    'MemoryEmbeddingRepository',
-    'MemorySummaryRepository',
-
-    # 心理状态系统 (3个)
     'PsychologicalStateRepository',
     'PsychologicalComponentRepository',
     'PsychologicalHistoryRepository',
-
-    # 社交关系系统 (3个)
-    'SocialProfileRepository',
     'SocialRelationComponentRepository',
-    'SocialRelationHistoryRepository',
-
-    # 学习系统 (8个)
-    'PersonaLearningReviewRepository',
     'StyleLearningReviewRepository',
-    'StyleLearningPatternRepository',
-    'InteractionRecordRepository',
-    'LearningBatchRepository',
-    'LearningSessionRepository',
-    'LearningReinforcementFeedbackRepository',
-    'LearningOptimizationLogRepository',
-
-    # 人格系统 (3个)
-    'PersonaDiversityScoreRepository',
-    'PersonaAttributeWeightRepository',
-    'PersonaEvolutionSnapshotRepository',
-
-    # 消息与对话系统 (4个)
-    'ConversationContextRepository',
-    'ConversationTopicClusteringRepository',
-    'ConversationQualityMetricsRepository',
-    'ContextSimilarityCacheRepository',
-
-    # 黑话与表达系统 (4个)
-    'JargonRepository',
-    'JargonUsageFrequencyRepository',
-    'ExpressionGenerationResultRepository',
-    'AdaptiveResponseTemplateRepository',
-
-    # --- Phase 1 新增 (12个) ---
-
-    # 消息三层 (3个)
     'RawMessageRepository',
     'FilteredMessageRepository',
     'BotMessageRepository',
-
-    # 用户画像/偏好 (2个)
     'UserProfileRepository',
     'UserPreferencesRepository',
-
-    # 情绪/风格/情绪状态 (3个)
     'EmotionProfileRepository',
     'StyleProfileRepository',
     'BotMoodRepository',
-
-    # 人格备份 (1个)
     'PersonaBackupRepository',
-
-    # 知识图谱 (3个)
-    'KnowledgeEntityRepository',
-    'KnowledgeRelationRepository',
-    'KnowledgeParagraphHashRepository',
-    'ShadowProfileRepository',
+    'ExpressionPatternRepository',
+    'ConversationGoalRepository',
+    'ReinforcementLearningRepository',
+    'PersonaFusionRepository',
+    'StrategyOptimizationRepository',
 ]

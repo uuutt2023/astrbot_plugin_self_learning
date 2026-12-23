@@ -128,9 +128,7 @@ class PluginLifecycle:
 
             # ------ ComponentFactory 创建高级服务 ------
             component_factory = p.factory_manager.get_component_factory()
-            p.advanced_learning = component_factory.create_advanced_learning_service()
             p.enhanced_interaction = component_factory.create_enhanced_interaction_service()
-            p.intelligence_enhancement = component_factory.create_intelligence_enhancement_service()
             p.affection_manager = component_factory.create_affection_manager_service()
 
             # ------ 条件创建：对话目标管理器 ------
@@ -150,7 +148,7 @@ class PluginLifecycle:
                 p.conversation_goal_manager = None
                 logger.info("对话目标管理器未启用")
 
-            # ------ 社交上下文注入器（必须在 intelligent_responder 之前）------
+            # ------ 社交上下文注入器 ------
             p.social_context_injector = component_factory.create_social_context_injector()
 
             # create_social_context_injector() currently reads goal_manager from the
@@ -252,26 +250,17 @@ class PluginLifecycle:
                 else p.feature_delegation.should_delegate_reply()
             )
             if delegated:
-                p.intelligent_responder = None
                 target = {
                     p.feature_delegation.REPLY_KIND_GROUP_CHAT_PLUS: "Group Chat Plus",
                     p.feature_delegation.REPLY_KIND_LIVINGHELLO: "LivingHello",
                 }.get(reply_kind, "外部回复插件")
                 if reply_kind == p.feature_delegation.REPLY_KIND_LIVINGHELLO:
                     logger.info(
-                        "[功能融合] 已跳过本地 IntelligentResponder，接话判定由 "
-                        f"{target} 接管，并与 AstrBot 协作处理回复链路"
+                        f"[功能融合] 接话判定由 {target} 接管，"
+                        "并与 AstrBot 协作处理回复链路"
                     )
                 else:
-                    logger.info(
-                        "[功能融合] 已跳过本地 IntelligentResponder，"
-                        f"回复决策和生成由 {target} 接管"
-                    )
-            else:
-                p.intelligent_responder = p.service_factory.create_intelligent_responder()
-                # 跨插件委托：回复判断切换到 angel_heart（未开启时为 None）
-                if getattr(p, "intelligent_responder", None):
-                    p.intelligent_responder.reply_delegate = p.service_delegation.reply
+                    logger.info(f"[功能融合] 回复决策和生成由 {target} 接管")
             p.temporary_persona_updater = p.service_factory.create_temporary_persona_updater()
 
             # ------ group_id 映射表传递 ------
@@ -791,30 +780,3 @@ class PluginLifecycle:
                     logger.info("V2 Provider 延迟绑定刷新完成")
         except Exception as e:
             logger.error(f"延迟重新初始化提供商配置失败: {e}")
-
-    async def _delayed_start_learning(self, group_id: str) -> None:
-        """延迟启动学习服务"""
-        p = self._plugin
-        try:
-            await asyncio.sleep(3)
-            feature_delegation = getattr(p, "feature_delegation", None)
-            if feature_delegation:
-                feature_delegation.log_status()
-            skip_responder = bool(
-                feature_delegation and feature_delegation.should_delegate_reply()
-            )
-            await p.service_factory.initialize_all_services(
-                skip_intelligent_responder=skip_responder
-            )
-            await p.progressive_learning.start_learning(group_id)
-            logger.info(
-                StatusMessages.AUTO_LEARNING_SCHEDULER_STARTED.format(
-                    group_id=group_id
-                )
-            )
-        except Exception as e:
-            logger.error(
-                StatusMessages.LEARNING_SERVICE_START_FAILED.format(
-                    group_id=group_id, error=e
-                )
-            )
