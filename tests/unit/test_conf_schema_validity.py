@@ -65,8 +65,8 @@ def test_object_groups_have_items():
 
 
 def test_delegation_group_is_declared_as_object():
-    """跨插件委托分组必须完整声明（曾因缺 type 导致安装失败）。"""
-    group = _load_schema()["Cross_Plugin_Delegation_Settings"]
+    """跨插件协作分组必须完整声明（曾因缺 type 导致安装失败）。"""
+    group = _load_schema()["Collaboration_Settings"]
     assert group["type"] == "object"
     assert "items" in group
     for key in (
@@ -76,7 +76,7 @@ def test_delegation_group_is_declared_as_object():
         "enable_reply_judge_delegation",
         "reply_judge_service_provider",
         "reply_judge_service_id",
-        "delegation_service_timeout",
+        "collaboration_fallback_timeout",
     ):
         assert key in group["items"], f"缺少配置项 {key}"
         assert "type" in group["items"][key], f"{key} 缺少 type"

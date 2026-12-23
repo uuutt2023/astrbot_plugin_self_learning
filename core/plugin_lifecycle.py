@@ -401,6 +401,7 @@ class PluginLifecycle:
                 remember_service=p.remember_service,
                 v2_integration=getattr(p, "v2_integration", None),
                 context=context,
+                collaboration=p.service_delegation,
             )
             p._command_filter = CommandFilter()
 

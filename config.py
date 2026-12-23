@@ -22,6 +22,19 @@ POSTGRESQL_DB_TYPE_ALIASES = {"postgres", "pg", "pgsql"}
 HIGH_COST_LIGHTRAG_QUERY_MODES = {"hybrid", "mix"}
 CACHE_FRIENDLY_LLM_HOOK_TARGET = "extra_user_content_parts"
 LEGACY_LLM_HOOK_TARGETS = {"system_prompt", "prompt"}
+COLLABORATION_SETTINGS_GROUP = "Collaboration_Settings"
+"""跨插件协作配置组（与 _conf_schema.json 保持同名）。"""
+
+LEGACY_COLLABORATION_SETTINGS_GROUP = "Cross_Plugin_Delegation_Settings"
+"""旧协作配置组名，仅用于兼容升级前已保存的配置文件。"""
+
+DEFAULT_COLLABORATION_FALLBACK_TIMEOUT = 3.0
+"""协作方服务调用超时默认值（秒）。"""
+
+_LEGACY_COLLABORATION_FIELD_ALIASES = {
+    "collaboration_fallback_timeout": "delegation_service_timeout",
+}
+"""新字段名 -> 旧字段名，用于读取升级前的配置。"""
 ROLE_PROVIDER_ID_FIELDS = (
     "filter_provider_id",
     "refine_provider_id",
@@ -91,6 +104,32 @@ def _read_grouped_or_flat(
     group = config_like.get(group_key, {})
     if isinstance(group, dict) and field_key in group:
         return group.get(field_key, default)
+    return config_like.get(field_key, default)
+
+
+def _read_collaboration_value(
+    config_like: Dict[str, Any],
+    field_key: str,
+    default: Any = None,
+) -> Any:
+    """读取协作配置项，兼容旧分组名与旧字段名。
+
+    优先级：新分组 > 旧分组 > 顶层平铺键。升级自旧版本的配置文件不会因为
+    分组改名而丢失开关状态。
+    """
+    if not isinstance(config_like, dict):
+        return default
+    legacy_key = _LEGACY_COLLABORATION_FIELD_ALIASES.get(field_key)
+    for group_key in (COLLABORATION_SETTINGS_GROUP, LEGACY_COLLABORATION_SETTINGS_GROUP):
+        group = config_like.get(group_key)
+        if not isinstance(group, dict):
+            continue
+        if field_key in group:
+            return group.get(field_key, default)
+        if legacy_key and legacy_key in group:
+            return group.get(legacy_key, default)
+    if legacy_key and legacy_key in config_like:
+        return config_like.get(legacy_key, default)
     return config_like.get(field_key, default)
 
 
@@ -416,15 +455,15 @@ class PluginConfig(BaseModel):
     include_mood_info: bool = True # 注入Bot情绪信息
     context_injection_position: str = "end" # 上下文注入位置: "start" 或 "end"
 
-    # 跨插件服务委托设置（与_conf_schema.json的Cross_Plugin_Delegation_Settings一致）
-    # 默认全部关闭：关闭时本插件行为与未引入委托时完全一致。
+    # 跨插件协作设置（与_conf_schema.json的Collaboration_Settings一致）
+    # 默认全部关闭：关闭时本插件行为与未引入协作时完全一致。
     enable_emotion_delegation: bool = False # 情绪/好感度委托给 emotionai_pro
     emotion_service_provider: str = "" # emotionai_pro 插件 ID（author/name）
     emotion_service_id: str = "emotion-state" # emotionai_pro 提供的服务 ID
     enable_reply_judge_delegation: bool = False # 回复判断委托给 angel_heart
     reply_judge_service_provider: str = "" # angel_heart 插件 ID（author/name）
     reply_judge_service_id: str = "reply-judge" # angel_heart 提供的服务 ID
-    delegation_service_timeout: float = 4.0 # 服务调用超时（秒）
+    collaboration_fallback_timeout: float = DEFAULT_COLLABORATION_FALLBACK_TIMEOUT # 协作调用超时（秒）
 
     # LLM Hook 注入位置设置
     # 动态上下文优先注入 req.extra_user_content_parts，避免改动稳定 system_prompt
@@ -560,7 +599,7 @@ class PluginConfig(BaseModel):
         goal_driven_chat_settings = config.get('Goal_Driven_Chat_Settings', {}) # 新增：目标驱动对话设置
         v2_settings = config.get('V2_Architecture_Settings', {}) # v2架构升级设置
         integration_settings = config.get('Integration_Settings', {}) # 功能融合设置
-        delegation_settings = config.get('Cross_Plugin_Delegation_Settings', {}) # 跨插件服务委托设置
+
         maibot_enhancement = config.get('MaiBot_Enhancement', {})
         persona_evolution_settings = config.get('Persona_Evolution_Settings', {})
         runtime_internal_settings = config.get('Runtime_Internal_Settings', {})
@@ -813,53 +852,47 @@ class PluginConfig(BaseModel):
             context_injection_position=social_context_settings.get('context_injection_position', 'end'),
             expression_patterns_hours=social_context_settings.get('expression_patterns_hours', 24),
 
-            # 跨插件服务委托设置
+            # 跨插件协作设置（兼容旧分组名与旧字段名）
             enable_emotion_delegation=bool(
-                _read_grouped_or_flat(
-                    config, 'Cross_Plugin_Delegation_Settings',
-                    'enable_emotion_delegation', False,
+                _read_collaboration_value(
+                    config, 'enable_emotion_delegation', False,
                 )
             ),
             emotion_service_provider=str(
-                _read_grouped_or_flat(
-                    config, 'Cross_Plugin_Delegation_Settings',
-                    'emotion_service_provider', '',
+                _read_collaboration_value(
+                    config, 'emotion_service_provider', '',
                 )
                 or ''
             ).strip(),
             emotion_service_id=str(
-                _read_grouped_or_flat(
-                    config, 'Cross_Plugin_Delegation_Settings',
-                    'emotion_service_id', 'emotion-state',
+                _read_collaboration_value(
+                    config, 'emotion_service_id', 'emotion-state',
                 )
                 or 'emotion-state'
             ).strip(),
             enable_reply_judge_delegation=bool(
-                _read_grouped_or_flat(
-                    config, 'Cross_Plugin_Delegation_Settings',
-                    'enable_reply_judge_delegation', False,
+                _read_collaboration_value(
+                    config, 'enable_reply_judge_delegation', False,
                 )
             ),
             reply_judge_service_provider=str(
-                _read_grouped_or_flat(
-                    config, 'Cross_Plugin_Delegation_Settings',
-                    'reply_judge_service_provider', '',
+                _read_collaboration_value(
+                    config, 'reply_judge_service_provider', '',
                 )
                 or ''
             ).strip(),
             reply_judge_service_id=str(
-                _read_grouped_or_flat(
-                    config, 'Cross_Plugin_Delegation_Settings',
-                    'reply_judge_service_id', 'reply-judge',
+                _read_collaboration_value(
+                    config, 'reply_judge_service_id', 'reply-judge',
                 )
                 or 'reply-judge'
             ).strip(),
-            delegation_service_timeout=float(
-                _read_grouped_or_flat(
-                    config, 'Cross_Plugin_Delegation_Settings',
-                    'delegation_service_timeout', 4.0,
+            collaboration_fallback_timeout=float(
+                _read_collaboration_value(
+                    config, 'collaboration_fallback_timeout',
+                    DEFAULT_COLLABORATION_FALLBACK_TIMEOUT,
                 )
-                or 4.0
+                or DEFAULT_COLLABORATION_FALLBACK_TIMEOUT
             ),
 
             # 目标驱动对话设置

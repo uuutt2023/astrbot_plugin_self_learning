@@ -444,21 +444,21 @@ WebUI 更新配置后如果包含重启项，响应消息会提示部分变更�
 | `delegate_reply_to_livinghello` | 布尔 | `false` | **回复决策交给 LivingHello**：开启后，检测到 LivingHello 插件已加载且 Group Chat Plus 委托未生效时，本插件不再接管回复决策，由 LivingHello 判断是否接话。默认关闭，避免升级后静默改变现有行为。Group Chat Plus 已加载且其委托开关开启时优先。 |
 | `livinghello_plugin_name` | 文本 | `LivingHello` | **LivingHello 插件名**：用于检测 LivingHello 插件是否已加载。通常保持默认值即可。 |
 
-### 跨插件服务委托
+### 跨插件协作
 
-配置组：`Cross_Plugin_Delegation_Settings`
+配置组：`Collaboration_Settings`
 
-> 把情绪/好感度与回复判断委托给 emotionai_pro / angel_heart 的进程内服务。两项委托默认关闭；关闭时本插件行为与未开启委托时完全一致。协作方未安装、未启用或服务 ID 不匹配时自动回退到本地逻辑，不会中断主流程。
+> 把情绪/好感度读取委托给 emotionai_pro，把回复判断委托给 angel_heart 的进程内服务。两项委托默认关闭；关闭时本插件行为与未开启协作时完全一致。协作方未安装、未启用或服务 ID 不匹配时自动回退到本地逻辑，不会中断主流程。
 
 | 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `enable_emotion_delegation` | 布尔 | `false` | **委托情绪与好感度**：开启后，本插件读取好感度与 Bot 情绪时改从 emotionai_pro 的 emotion-state 服务取数；服务不可用时回退到本地数据源。 |
+| `enable_emotion_delegation` | 布尔 | `false` | **委托情绪与好感度**：开启后，本插件读取好感度与 Bot 情绪时改从 emotionai_pro 的 emotion-state 服务取数，覆盖提示词注入、/好感度 命令、好感度只读查询与情绪面板四处读取点；服务不可用时回退到本地数据源。 |
 | `emotion_service_provider` | 文本 | `""` | **emotionai_pro 插件 ID**：格式为 作者/插件名，例如 foorgange/astrbot_plugin_emotionai_pro。留空表示不启用情绪委托。 |
 | `emotion_service_id` | 文本 | `emotion-state` | **情绪服务 ID**：emotionai_pro 提供的服务名，需为小写 kebab-case。协作方已实现该契约，默认值即实际服务名。 |
 | `enable_reply_judge_delegation` | 布尔 | `false` | **委托回复判断**：开启后，本插件判断是否回复时改用 angel_heart 的 reply-judge 服务结果；服务不可用时回退到本地判断逻辑。 |
 | `reply_judge_service_provider` | 文本 | `""` | **angel_heart 插件 ID**：格式为 作者/插件名，例如 kawayiYokami/astrbot_plugin_angel_heart。留空表示不启用回复判断委托。 |
 | `reply_judge_service_id` | 文本 | `reply-judge` | **回复判断服务 ID**：angel_heart 提供的服务名，需为小写 kebab-case。协作方已实现该契约，默认值即实际服务名。 |
-| `delegation_service_timeout` | 整数 | `4` | **服务调用超时（秒）**：调用协作方服务的超时预算，避免协作方响应缓慢阻塞主流程。 |
+| `collaboration_fallback_timeout` | 整数 | `3` | **协作调用超时（秒）**：调用协作方服务的超时预算，超时即回退到本地逻辑，避免协作方响应缓慢阻塞主流程。 |
 
 ### MaiBot 增强
 

@@ -1,9 +1,10 @@
 """插件命令业务逻辑实现 — admin 命令的处理体"""
 import time
-from typing import Any, AsyncGenerator
+from typing import Any, AsyncGenerator, Tuple
 
 from astrbot.api import logger
 
+from ..integration.delegation.reader import EmotionStateReader
 from ...statics.messages import CommandMessages
 from ...utils.persona_selection import get_event_persona_scope
 from ...utils.reply_locale import ReplyTranslator
@@ -12,6 +13,36 @@ from ...utils.reply_locale import ReplyTranslator
 def _on_off(t: ReplyTranslator, enabled: Any) -> str:
     """Render a boolean as a localized on/off label."""
     return t("status.enabled") if enabled else t("status.disabled")
+
+
+def _mood_display(record: Any) -> Tuple[str, Any, str]:
+    """把本地情绪对象或协作方快照统一成 (类型, 强度, 描述)。
+
+    本地来源是 BotMood 对象，协作方来源是归一化后的字典，两种形状都要能渲染。
+    """
+    if isinstance(record, dict):
+        mood_type = (
+            record.get("type")
+            or record.get("mood_type")
+            or record.get("name")
+            or ""
+        )
+        intensity = record.get("intensity")
+        description = str(record.get("description") or record.get("desc") or "")
+    else:
+        mood_type = getattr(record, "mood_type", None)
+        if mood_type is not None:
+            label = getattr(mood_type, "value", None) or str(mood_type)
+        else:
+            label = str(getattr(record, "type", "") or "")
+        intensity = getattr(record, "intensity", None)
+        description = str(getattr(record, "description", "") or "")
+        mood_type = label
+    try:
+        intensity = float(intensity) if intensity is not None else 0.0
+    except (TypeError, ValueError):
+        intensity = 0.0
+    return (str(mood_type), intensity, description)
 
 
 class PluginCommandHandlers:
@@ -31,6 +62,7 @@ class PluginCommandHandlers:
         remember_service: Any = None,
         v2_integration: Any = None,
         context: Any = None,
+        collaboration: Any = None,
     ):
         self._config = plugin_config
         self._service_factory = service_factory
@@ -44,7 +76,32 @@ class PluginCommandHandlers:
         self._remember_service = remember_service
         self._v2_integration = v2_integration
         self._context = context
+        # 跨插件协作宿主（emotionai_pro / angel_heart 委托）；未开启时为 None
+        self._collaboration = collaboration
         self._force_learning_in_progress: set = set()
+
+    def _emotion_reader(self) -> EmotionStateReader:
+        """情绪/好感度读取器：委托优先，本地兜底。"""
+        delegate = getattr(self._collaboration, "emotion", None)
+        return EmotionStateReader(
+            delegate,
+            local_affection=self._local_affection,
+            local_mood=self._local_mood,
+        )
+
+    async def _local_affection(self, group_id: str, user_id: str) -> Any:
+        """本地好感度数据源（协作方不可用时兜底）。"""
+        if not self._db_manager:
+            return None
+        return await self._db_manager.get_user_affection(group_id, user_id)
+
+    async def _local_mood(self, group_id: str) -> Any:
+        """本地情绪数据源（协作方不可用时兜底）。"""
+        if not self._affection_manager:
+            return None
+        if getattr(self._config, "enable_startup_random_mood", False):
+            return await self._affection_manager.ensure_mood_for_group(group_id)
+        return await self._affection_manager.get_current_mood(group_id)
 
     async def _t(self, event: Any) -> ReplyTranslator:
         """Translator bound to the session's reply language."""
@@ -389,20 +446,28 @@ class PluginCommandHandlers:
 
             affection_status = await self._affection_manager.get_affection_status(group_id)
 
-            current_mood = None
-            if self._config.enable_startup_random_mood:
-                current_mood = await self._affection_manager.ensure_mood_for_group(group_id)
-            else:
-                current_mood = await self._affection_manager.get_current_mood(group_id)
+            # 协作方是心情与单用户好感度的事实源；不可用时读取器自动回退本地
+            reader = self._emotion_reader()
+            current_mood = await reader.get_mood(group_id)
+            if not current_mood:
+                if self._config.enable_startup_random_mood:
+                    current_mood = await self._affection_manager.ensure_mood_for_group(group_id)
+                else:
+                    current_mood = await self._affection_manager.get_current_mood(group_id)
 
-            user_affection = await self._db_manager.get_user_affection(group_id, user_id)
+            user_affection = await reader.get_affection(group_id, user_id)
             user_level = user_affection["affection_level"] if user_affection else 0
+            max_affection = (
+                user_affection.get("max_affection")
+                if isinstance(user_affection, dict)
+                else None
+            ) or self._config.max_user_affection
 
             status_info = t("affection.header", group_id=group_id)
             status_info += "\n\n" + t(
                 "affection.user_level",
                 user_level=user_level,
-                max_affection=self._config.max_user_affection,
+                max_affection=max_affection,
             )
             status_info += "\n" + t(
                 "affection.total",
@@ -415,14 +480,15 @@ class PluginCommandHandlers:
             status_info += "\n\n" + t("affection.current_mood")
 
             if current_mood:
+                mood_type, mood_intensity, mood_description = _mood_display(current_mood)
                 status_info += "\n" + t(
-                    "affection.mood_type", mood_type=current_mood.mood_type.value
+                    "affection.mood_type", mood_type=mood_type
                 )
                 status_info += "\n" + t(
-                    "affection.mood_intensity", intensity=current_mood.intensity
+                    "affection.mood_intensity", intensity=mood_intensity
                 )
                 status_info += "\n" + t(
-                    "affection.mood_description", description=current_mood.description
+                    "affection.mood_description", description=mood_description
                 )
             else:
                 status_info += "\n" + t("affection.no_mood")

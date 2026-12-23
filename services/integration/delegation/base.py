@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from typing import Any
 
 from astrbot.api import logger
@@ -25,7 +26,22 @@ except Exception:  # noqa: BLE001
         """旧版宿主没有该异常类型时的占位。"""
 
 
-__all__ = ["ServiceClient", "ServiceUnavailableError"]
+__all__ = [
+    "ServiceClient",
+    "ServiceUnavailableError",
+    "DEFAULT_FALLBACK_TIMEOUT",
+    "FAILURE_THRESHOLD",
+    "COOLDOWN_SECONDS",
+]
+
+DEFAULT_FALLBACK_TIMEOUT = 3.0
+"""协作方服务调用超时默认值（秒）。"""
+
+FAILURE_THRESHOLD = 3
+"""连续失败多少次后进入冷却，避免服务挂掉时每条消息都打一次远程调用。"""
+
+COOLDOWN_SECONDS = 30.0
+"""冷却时长（秒）；冷却期内直接回退本地，不再尝试调用协作方。"""
 
 
 class ServiceClient:
@@ -37,7 +53,7 @@ class ServiceClient:
         plugin_id: str,
         service_id: str,
         *,
-        timeout: float = 4.0,
+        timeout: float = DEFAULT_FALLBACK_TIMEOUT,
         label: str = "",
     ) -> None:
         self._context = context
@@ -47,6 +63,9 @@ class ServiceClient:
         self._label = label or f"{plugin_id}:{service_id}"
         self._component: Any = None
         self._field = ""
+        self._consecutive_failures = 0
+        self._cooldown_until = 0.0
+        self._last_error = ""
 
     def bind_component(self, component: Any, field: str) -> None:
         """绑定已 attach 的组件，调用时优先使用组件句柄。"""
@@ -114,18 +133,67 @@ class ServiceClient:
         """当前是否已绑定到可用句柄（只反映 attach 状态，不触发取数）。"""
         return self._component_handle() is not None
 
+    @property
+    def consecutive_failures(self) -> int:
+        """连续失败次数。"""
+        return self._consecutive_failures
+
+    @property
+    def last_error(self) -> str:
+        """最近一次失败摘要，供状态面板与排障使用。"""
+        return self._last_error
+
+    @property
+    def cooling(self) -> bool:
+        """是否处于熔断冷却期（冷却期内直接回退本地）。"""
+        return self._cooldown_until > time.monotonic()
+
+    def _record_failure(self, reason: str) -> None:
+        """记录一次失败；连续失败达到阈值后进入冷却。"""
+        self._consecutive_failures += 1
+        self._last_error = reason
+        if (
+            self._consecutive_failures >= FAILURE_THRESHOLD
+            and not self.cooling
+        ):
+            self._cooldown_until = time.monotonic() + COOLDOWN_SECONDS
+            logger.warning(
+                f"[服务委托] 连续失败 {self._consecutive_failures} 次，进入冷却："
+                f"service={self._label} reason={reason} "
+                f"cooldown={COOLDOWN_SECONDS}s（冷却期内直接回退本地）"
+            )
+
+    def _record_success(self) -> None:
+        """调用成功，清空失败计数与冷却。"""
+        if self._consecutive_failures:
+            logger.info(
+                f"[服务委托] 协作方服务已恢复：service={self._label}"
+            )
+        self._consecutive_failures = 0
+        self._cooldown_until = 0.0
+        self._last_error = ""
+
     async def call(self, method_name: str, *args: Any, **kwargs: Any) -> Any | None:
         """调用协作方服务方法。
 
         任何失败（超时、异常、方法缺失、服务不可用）都返回 None，
         由调用方决定回退策略。日志里带上服务 ID、插件 ID 与异常摘要。
         """
+        if self.cooling:
+            logger.debug(
+                f"[服务委托] 服务处于冷却期，跳过调用并回退本地："
+                f"service={self._label} method={method_name}"
+            )
+            return None
+
         handle = await self._acquire_handle()
         if handle is None:
+            self._record_failure("服务句柄不可用")
             return None
 
         method = getattr(handle, method_name, None)
         if method is None:
+            self._record_failure(f"服务缺少方法 {method_name}")
             logger.warning(
                 f"[服务委托] 服务缺少方法：service={self._label} method={method_name}"
             )
@@ -133,22 +201,27 @@ class ServiceClient:
 
         try:
             async with asyncio.timeout(self._timeout):
-                return await method(*args, **kwargs)
+                result = await method(*args, **kwargs)
         except TimeoutError:
+            self._record_failure(f"调用超时（{self._timeout}s）")
             logger.warning(
                 f"[服务委托] 服务调用超时：service={self._label} "
                 f"method={method_name} timeout={self._timeout}s"
             )
             return None
         except ServiceUnavailableError as exc:
+            self._record_failure(f"服务不可用：{exc}")
             logger.warning(
                 f"[服务委托] 服务不可用：service={self._label} "
                 f"method={method_name} error={exc}"
             )
             return None
         except Exception as exc:  # noqa: BLE001 —— 协作方异常不得打断主流程
+            self._record_failure(f"{type(exc).__name__}: {exc}")
             logger.warning(
                 f"[服务委托] 服务调用异常：service={self._label} "
                 f"method={method_name} error={type(exc).__name__}: {exc}"
             )
             return None
+        self._record_success()
+        return result

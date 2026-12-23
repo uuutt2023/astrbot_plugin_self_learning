@@ -17,9 +17,10 @@ from typing import Any
 
 from astrbot.api import logger
 
-from .base import ServiceClient
+from .base import DEFAULT_FALLBACK_TIMEOUT, ServiceClient
 from .components import build_service_component
 from .emotion import EmotionDelegate, build_emotion_client
+from .reader import EmotionStateReader
 from .reply import ReplyJudgeDelegate, build_reply_client
 
 __all__ = ["ServiceDelegationHost", "read_config_value"]
@@ -106,12 +107,20 @@ class ServiceDelegationHost:
 
     @property
     def timeout(self) -> float:
-        """服务调用超时预算（秒）。"""
+        """协作调用超时预算（秒）。
+
+        优先读新字段 collaboration_fallback_timeout；兼容旧字段
+        delegation_service_timeout，再回落到默认值 3 秒。
+        """
+        raw = read_config_value(self._config, "collaboration_fallback_timeout", None)
+        if raw is None:
+            raw = read_config_value(self._config, "delegation_service_timeout", None)
+        if raw is None:
+            raw = DEFAULT_FALLBACK_TIMEOUT
         try:
-            raw = read_config_value(self._config, "delegation_service_timeout", 4.0)
             return max(0.1, float(raw))
         except (TypeError, ValueError):
-            return 4.0
+            return DEFAULT_FALLBACK_TIMEOUT
 
     # -- 生命周期 ---------------------------------------------------
 
@@ -196,21 +205,38 @@ class ServiceDelegationHost:
         """是否已向宿主提交过组件。"""
         return self._attached
 
+    @property
+    def reader(self) -> EmotionStateReader:
+        """情绪/好感度统一读取器（委托优先，本地回退）。
+
+        读取点只需要拿到这个对象，不必各自实现「先委托、后本地」的分支。
+        """
+        return EmotionStateReader(self.emotion)
+
     def status(self) -> dict[str, Any]:
-        """委托状态快照。"""
+        """协作状态快照（供日志、面板与排障使用）。"""
+        emotion_client = self.emotion.client
+        reply_client = self.reply.client
         return {
             "emotion_enabled": self.emotion_enabled,
             "emotion_provider": self.emotion_provider,
             "emotion_service_id": self.emotion_service_id,
-            "emotion_service_bound": self.emotion.client.available
-            if self.emotion.client
+            "emotion_service_bound": emotion_client.available
+            if emotion_client
             else False,
+            "emotion_degraded": emotion_client.cooling if emotion_client else False,
+            "emotion_failures": emotion_client.consecutive_failures
+            if emotion_client
+            else 0,
+            "emotion_last_error": emotion_client.last_error if emotion_client else "",
             "reply_enabled": self.reply_enabled,
             "reply_provider": self.reply_provider,
             "reply_service_id": self.reply_service_id,
-            "reply_service_bound": self.reply.client.available
-            if self.reply.client
-            else False,
+            "reply_service_bound": reply_client.available if reply_client else False,
+            "reply_degraded": reply_client.cooling if reply_client else False,
+            "reply_failures": reply_client.consecutive_failures if reply_client else 0,
+            "reply_last_error": reply_client.last_error if reply_client else "",
+            "timeout": self.timeout,
             "components": len(self._components),
         }
 
@@ -218,7 +244,13 @@ class ServiceDelegationHost:
         """打印一次委托状态。"""
         status = self.status()
         if status["emotion_enabled"]:
-            if status["emotion_service_bound"]:
+            if status["emotion_degraded"]:
+                logger.warning(
+                    "[服务委托] 情绪/好感度协作服务连续失败，已进入冷却："
+                    f"{status['emotion_provider']}:{status['emotion_service_id']} "
+                    f"reason={status['emotion_last_error']}"
+                )
+            elif status["emotion_service_bound"]:
                 logger.info(
                     "[服务委托] 情绪/好感度已委托给 "
                     f"{status['emotion_provider']}:{status['emotion_service_id']}"

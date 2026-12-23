@@ -22,10 +22,11 @@ except ServiceUnavailableError:
 
 在使用时获取句柄，Self Learning 重载后即可取到新实例。对于可选集成，服务缺失时可继续使用调用方自己的逻辑。模块类型存根位于 `contract/learning-context/__init__.pyi`，旧版 AstrBot 可使用现有的 Hub HTTP 接口。
 
-## 进程内服务委托（emotionai_pro / angel_heart）
+## 进程内协作（emotionai_pro / angel_heart）
 
 除「加载检测 + 跳过本地能力」的功能融合外，本插件还可以作为**消费方**，
-通过 AstrBot 的进程内插件服务读取协作方的状态。本节描述这条链路。
+通过 AstrBot 的进程内插件服务读取协作方的状态。完整的协作拓扑、服务契约、
+调用时序与降级策略见 [跨插件协作设计](collaboration.md)，本节只给结论。
 
 ### 现状
 
@@ -109,7 +110,7 @@ class ReplyJudgeService(Protocol):
 
 ### 配置
 
-配置组: `Cross_Plugin_Delegation_Settings`
+配置组: `Collaboration_Settings`
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
@@ -119,7 +120,10 @@ class ReplyJudgeService(Protocol):
 | `enable_reply_judge_delegation` | `false` | 把「是否回复」委托给 angel_heart |
 | `reply_judge_service_provider` | `""` | angel_heart 插件 ID，格式 `作者/插件名`，例如 `kawayiYokami/astrbot_plugin_angel_heart` |
 | `reply_judge_service_id` | `reply-judge` | 回复判断服务 ID |
-| `delegation_service_timeout` | `4` | 服务调用超时（秒） |
+| `collaboration_fallback_timeout` | `3` | 协作调用超时（秒） |
+
+> 旧配置组 `Cross_Plugin_Delegation_Settings` 与旧字段 `delegation_service_timeout`
+> 仍会被读取，升级不会丢失开关状态。
 
 两项委托**默认关闭**。关闭时本插件的好感度、情绪与回复判断完全走本地逻辑，
 与未引入委托时行为一致（`enable_affection_system`、
@@ -142,6 +146,12 @@ service_delegation.reply.judge(group_id=..., user_id=..., message=..., is_group=
 - `services/social/social_context_injector.py`: `_format_affection_context` 与
   `_format_mood_context` 先走委托服务，未拿到数据时回退本地数据库 / 情绪管理器。
   这是提示词注入链路（`on_llm_request` → `LLMHookHandler` → 社交上下文）的唯一来源。
+- `services/commands/handlers.py::affection_status`: `/好感度` 命令的单用户好感度
+  与当前情绪改读协作方快照，聚合数据（总好感度、用户数、榜单）仍为本地。
+- `affection_query.py::query`: LLM 只读查询工具的单用户查询改读协作方快照，
+  保证工具给出的数值与提示词注入的口径一致；排行榜仍查本地库。
+- `webui/services/emotion_board_service.py`: 情绪面板追加 `collaboration` 区块，
+  展示协作开关、服务绑定状态与协作方当前心情。
 - `main.py::on_message` → `_process_affection`: 先问 angel_heart 这条消息是否
   值得 Bot 互动，拿到结论才纳入好感度分析；没有结论时回退到本地判断。
 
@@ -163,7 +173,7 @@ service_delegation.reply.judge(group_id=..., user_id=..., message=..., is_group=
 下列情况一律回退到本地逻辑，不抛异常、不中断主流程:
 
 - 协作方未安装、未启用或服务 ID 不匹配
-- 服务调用超时（默认 4 秒）
+- 服务调用超时（默认 3 秒）
 - 协作方方法抛异常
 - 协作方返回的数据无法识别
 
@@ -181,6 +191,8 @@ service_delegation.reply.judge(group_id=..., user_id=..., message=..., is_group=
 | few-shot 注入 | Self Learning | 保持不变 |
 | 长期记忆写入 | Self Learning | 后台学习跳过本地写入；`remember`/Hub 显式记忆改由 LivingMemory `MemoryEngine.add_memory` 写入 |
 | 长期记忆注入 | Self Learning | LivingMemory 已加载时跳过本地 V2 记忆注入 |
+| 情绪与好感度读取 | Self Learning | 协作开启时由 emotionai_pro 提供快照；服务不可用时回退本地库 |
+| 接话判定（协作链路） | 宿主 AstrBot / companion 插件 | 协作开启时由 angel_heart 提供判定；服务不可用时回退本地判定 |
 | 回复决策 | 宿主 AstrBot / companion 插件 | Group Chat Plus 委托生效时由它接管；否则 LivingHello 已加载且显式开启委托时由 LivingHello 接管接话判定 |
 | 回复生成 | 宿主 AstrBot / Group Chat Plus | Group Chat Plus 委托生效时由它生成；LivingHello 不生成回复，交给宿主默认对话链路。本插件不含本地回复器 |
 

@@ -15,6 +15,7 @@ from typing import Any, Dict, List
 
 from astrbot.api import logger
 
+from ...services.integration.delegation.status import collaboration_snapshot
 from ...models.orm import (
     AffectionInteraction,
     BotMood,
@@ -67,7 +68,9 @@ class EmotionBoardService:
             "emotion_profiles": {"total": 0, "dominant_distribution": []},
             "gate": {"daily": [], "telemetry": None},
             "forgetting": None,
+            "collaboration": {"available": False},
         }
+        board["collaboration"] = await self._load_collaboration()
         if not self.database_manager:
             return board
         try:
@@ -91,6 +94,16 @@ class EmotionBoardService:
             except Exception as exc:
                 logger.error(f"[EmotionBoard] 读取遗忘状态失败: {exc}", exc_info=True)
         return board
+
+    async def _load_collaboration(self) -> Dict[str, Any]:
+        """跨插件协作状态（emotionai_pro / angel_heart 委托）。
+
+        面板只展示协作是否开启、服务是否绑定以及协作方当前心情；
+        排行榜、分布等聚合数据仍来自本地数据库 —— 协作契约只提供单用户
+        与全局心情查询，不提供全量聚合，避免与协作方内部结构耦合。
+        """
+        host = getattr(self._plugin(), "service_delegation", None)
+        return await collaboration_snapshot(host)
 
     async def _load_moods(self) -> Dict[str, Any]:
         async with self.database_manager.get_session() as session:

@@ -15,6 +15,8 @@ from astrbot.api import logger
 from ..monitoring.instrumentation import monitored
 from ...utils.style_samples import encode_style_samples
 
+from ..integration.delegation.reader import EmotionStateReader
+
 from ...utils.cache_manager import TTLCache
 from ...utils.persona_selection import normalize_persona_scope
 
@@ -61,6 +63,38 @@ class SocialContextInjector:
         # 行为指导后台生成 (整合自 PsychologicalSocialContextInjector)
         self._background_tasks: set = set()
         self._llm_generation_lock: Dict[str, asyncio.Lock] = {}
+
+    @property
+    def emotion_delegate(self) -> Any:
+        """跨插件委托网关（emotionai_pro）；未开启时为 None。"""
+        return self._emotion_delegate
+
+    @emotion_delegate.setter
+    def emotion_delegate(self, value: Any) -> None:
+        """装配委托网关并重建统一读取器（委托优先、本地兜底）。"""
+        self._emotion_delegate = value
+        self._emotion_reader = EmotionStateReader(
+            value,
+            local_affection=self._local_affection,
+            local_mood=self._local_mood,
+        )
+
+    @property
+    def emotion_reader(self) -> EmotionStateReader:
+        """情绪/好感度统一读取器。"""
+        return self._emotion_reader
+
+    async def _local_affection(self, group_id: str, user_id: str) -> Any:
+        """本地好感度数据源（委托不可用时兜底）。"""
+        if not self.database_manager:
+            return None
+        return await self.database_manager.get_user_affection(group_id, user_id)
+
+    async def _local_mood(self, group_id: str) -> Any:
+        """本地情绪数据源（委托不可用时兜底）。"""
+        if not self.mood_manager:
+            return None
+        return await self.mood_manager.get_current_mood(group_id)
 
     def _get_prompt_protection(self):
         """延迟加载提示词保护服务"""
@@ -317,36 +351,17 @@ class SocialContextInjector:
         """读取 Bot 当前情绪。
 
         数据来源优先级：委托服务（emotionai_pro） -> 本地情绪管理器。
-        委托未开启、服务不可用或返回空数据时回退到本地，行为与未引入委托一致。
+        委托未开启、服务不可用或返回空数据时回退到本地，行为与未引入协作一致。
         """
-        delegate = self.emotion_delegate
-        if delegate is not None:
-            snapshot = await delegate.fetch_mood(group_id)
-            if snapshot:
-                return dict(snapshot)
-            logger.debug(
-                f"[社交上下文] 委托情绪服务未返回数据，回退本地情绪 (群组: {group_id})"
-            )
-        if not self.mood_manager:
-            return None
-        return await self.mood_manager.get_current_mood(group_id)
+        return await self._emotion_reader.get_mood(group_id)
 
     async def _fetch_affection_data(self, group_id: str, user_id: str) -> Optional[Dict[str, Any]]:
         """读取用户好感度。
 
         数据来源优先级：委托服务（emotionai_pro） -> 本地数据库。
-        委托未开启、服务不可用或返回空数据时回退到本地，行为与未引入委托一致。
+        委托未开启、服务不可用或返回空数据时回退到本地，行为与未引入协作一致。
         """
-        delegate = self.emotion_delegate
-        if delegate is not None:
-            snapshot = await delegate.fetch_affection(group_id, user_id)
-            if snapshot:
-                return dict(snapshot)
-            logger.debug(
-                f"[社交上下文] 委托好感度服务未返回数据，回退本地数据 "
-                f"(群组: {group_id}, 用户: {user_id[:8]}...)"
-            )
-        return await self.database_manager.get_user_affection(group_id, user_id)
+        return await self._emotion_reader.get_affection(group_id, user_id)
 
     async def _format_mood_context(self, group_id: str) -> Optional[str]:
         """格式化Bot当前情绪信息（带缓存）"""

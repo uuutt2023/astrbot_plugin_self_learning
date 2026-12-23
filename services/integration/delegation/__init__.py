@@ -20,6 +20,7 @@ from .base import ServiceClient
 from .components import ServiceComponent, build_service_component
 from .emotion import EmotionDelegate
 from .host import ServiceDelegationHost
+from .reader import EmotionStateReader
 from .reply import ReplyJudgeDelegate
 
 __all__ = [
@@ -27,6 +28,7 @@ __all__ = [
     "ServiceComponent",
     "build_service_component",
     "EmotionDelegate",
+    "EmotionStateReader",
     "ReplyJudgeDelegate",
     "ServiceDelegationHost",
 ]

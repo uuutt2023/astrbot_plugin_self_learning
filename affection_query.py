@@ -128,6 +128,25 @@ async def read_snapshot(db, scope_key, user_id, mode, limit):
         }
 
 
+async def _delegated_affection(plugin, group_id, user_id):
+    """协作方的好感度快照（emotionai_pro 的 emotion-state 服务）。
+
+    未开启协作、服务不可用或返回不可识别时返回 None，调用方回退本地数据库。
+    本插件不读取协作方的内部模块或数据文件，只走进程内服务。
+    """
+    host = getattr(plugin, "service_delegation", None)
+    delegate = getattr(host, "emotion", None)
+    if delegate is None or not getattr(delegate, "enabled", False):
+        return None
+    try:
+        return await delegate.fetch_affection(group_id, user_id)
+    except Exception as exc:  # noqa: BLE001 —— 协作方异常不得打断查询
+        logger.warning(
+            f"好感度查询协作服务调用失败，回退本地：{type(exc).__name__}: {exc}"
+        )
+        return None
+
+
 async def query(plugin, event, mode="user", user_id="", group_id="", limit=10):
     if AiocqhttpMessageEvent is None or not isinstance(event, AiocqhttpMessageEvent):
         return {"status": "unsupported", "message": "此查询入口目前仅支持 QQ 会话。"}
@@ -187,6 +206,41 @@ async def query(plugin, event, mode="user", user_id="", group_id="", limit=10):
             "status": "invalid",
             "message": "limit 必须为 0 到 20 的整数；0 表示返回该作用域全部已有记录。",
         }
+    # 协作开启时，emotionai_pro 是好感度的事实源：单用户查询优先走服务，
+    # 保证提示词注入与本工具给出的数值一致；排行榜仍为本地聚合数据。
+    if mode == "user":
+        per_user_scope = (
+            str(getattr(cfg, "affection_scope", "per_group")).lower() == "per_user"
+        )
+        delegated = await _delegated_affection(
+            plugin,
+            "" if per_user_scope else (scope if scope_kind == "group" else ""),
+            target,
+        )
+        if delegated:
+            item = {
+                "user_id": target,
+                "affection_level": delegated.get("affection_level", 0),
+                "max_affection": delegated.get("max_affection", 100),
+                "updated_at": None,
+            }
+            if delegated.get("rank"):
+                item["rank"] = delegated["rank"]
+            return {
+                "status": "ok",
+                "user": item,
+                "record_count": None,
+                "source": "emotionai_pro",
+                "system_enabled": True,
+                "scope": scope,
+                "scope_kind": scope_kind,
+                "read_only": True,
+                "observed_at": int(time.time()),
+                "message": (
+                    "数值来自 emotionai_pro 的 emotion-state 服务；"
+                    "本次只查询单个用户，排行榜与记录数仍以本地数据为准。"
+                ),
+            }
     db = getattr(plugin, "db_manager", None)
     if db is None or not db.is_ready:
         return {

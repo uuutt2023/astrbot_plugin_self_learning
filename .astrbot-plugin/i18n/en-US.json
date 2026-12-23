@@ -473,12 +473,12 @@
         "hint": "Used to detect whether the LivingHello plugin is loaded. Usually keep the default."
       }
     },
-    "Cross_Plugin_Delegation_Settings": {
-      "description": "Cross-plugin service delegation",
-      "hint": "Delegate emotion/affection and reply judgement to the in-process services of emotionai_pro / angel_heart. Both delegations are off by default; with them off this plugin behaves exactly as before. If a collaborator is missing, disabled, or exposes a different service ID, the plugin falls back to its local logic without breaking the main flow.",
+    "Collaboration_Settings": {
+      "description": "Cross-plugin collaboration",
+      "hint": "Delegate emotion/affection reads to emotionai_pro and reply judgement to angel_heart through the in-process plugin services. Both delegations are off by default; with them off this plugin behaves exactly as before. If a collaborator is missing, disabled, or exposes a different service ID, the plugin falls back to its local logic without breaking the main flow.",
       "enable_emotion_delegation": {
         "description": "Delegate emotion and affection",
-        "hint": "When enabled, affection and Bot mood are read from the emotionai_pro emotion-state service instead of the local data source. Falls back to local data when the service is unavailable."
+        "hint": "When enabled, affection and Bot mood are read from the emotionai_pro emotion-state service instead of the local data source, covering the prompt injection, the /affection command, the read-only affection query and the emotion board. Falls back to local data when the service is unavailable."
       },
       "emotion_service_provider": {
         "description": "emotionai_pro plugin ID",
@@ -500,9 +500,9 @@
         "description": "Reply judgement service ID",
         "hint": "Service name provided by angel_heart; must be lowercase kebab-case. The collaborator has implemented this contract, so the default is the real service name."
       },
-      "delegation_service_timeout": {
-        "description": "Service call timeout (seconds)",
-        "hint": "Timeout budget for collaborator service calls, so a slow collaborator cannot block the main flow."
+      "collaboration_fallback_timeout": {
+        "description": "Collaboration call timeout (seconds)",
+        "hint": "Timeout budget for collaborator service calls; on timeout the plugin falls back to its local logic so a slow collaborator cannot block the main flow."
       }
     },
     "Learning_Throttle_Settings": {

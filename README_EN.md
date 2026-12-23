@@ -230,6 +230,30 @@ The two plugins complement each other perfectly: this plugin handles **learning 
 
 ---
 
+## Cross-Plugin Collaboration
+
+Besides the "function fusion" above, this plugin can act as a **consumer** and read
+collaborator state through AstrBot's in-process plugin services: emotion and
+affection come from emotionai_pro (`emotion-state`), and "is this message worth
+replying to" is decided by angel_heart (`reply-judge`). The `Collaboration_Settings`
+group controls this and is off by default:
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `enable_emotion_delegation` | `false` | Read affection and Bot mood from the emotionai_pro `emotion-state` service |
+| `emotion_service_provider` | `""` | emotionai_pro plugin ID, formatted as `author/plugin` |
+| `enable_reply_judge_delegation` | `false` | Let the angel_heart `reply-judge` service decide whether to engage |
+| `reply_judge_service_provider` | `""` | angel_heart plugin ID, formatted as `author/plugin` |
+| `collaboration_fallback_timeout` | `3` | Collaboration call timeout in seconds; on timeout the plugin falls back to local logic |
+
+With delegation off the behaviour is identical to a plugin without collaboration.
+When a collaborator is missing, disabled, exposes a different service ID, times out
+or raises, this plugin falls back to local data and local judgement, logs a readable
+reason, and never breaks the main flow. Topology, contracts, call sequences and
+degradation rules: [docs/collaboration.md](docs/collaboration.md).
+
+---
+
 ## Community
 
 - QQ Group: **1021544792** (ChatPlus plugin users + Self-Learning plugin users)

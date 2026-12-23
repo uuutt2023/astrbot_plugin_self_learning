@@ -169,7 +169,7 @@ def _config(**overrides):
         "enable_reply_judge_delegation": False,
         "reply_judge_service_provider": "",
         "reply_judge_service_id": REPLY_JUDGE_SERVICE_ID,
-        "delegation_service_timeout": 4.0,
+        "collaboration_fallback_timeout": 3.0,
     }
     base.update(overrides)
     return base
@@ -444,7 +444,7 @@ def test_service_timeout_falls_back():
         _config(
             enable_emotion_delegation=True,
             emotion_service_provider=EMOTION_PLUGIN,
-            delegation_service_timeout=0.1,
+            collaboration_fallback_timeout=0.1,
         ),
     )
     host.setup()
@@ -516,9 +516,9 @@ def test_invalid_provider_id_does_not_break_attach():
 
 
 def test_conf_schema_declares_delegation_group():
-    """配置 schema 中存在联动配置组，且默认全部关闭。"""
+    """配置 schema 中存在协作配置组，且默认全部关闭。"""
     schema = json.loads((PACKAGE_ROOT / "_conf_schema.json").read_text(encoding="utf-8"))
-    group = schema["Cross_Plugin_Delegation_Settings"]
+    group = schema["Collaboration_Settings"]
     items = group["items"]
     assert items["enable_emotion_delegation"]["default"] is False
     assert items["enable_reply_judge_delegation"]["default"] is False
@@ -526,20 +526,21 @@ def test_conf_schema_declares_delegation_group():
     assert items["reply_judge_service_provider"]["default"] == ""
     assert items["emotion_service_id"]["default"] == EMOTION_STATE_SERVICE_ID
     assert items["reply_judge_service_id"]["default"] == REPLY_JUDGE_SERVICE_ID
+    assert items["collaboration_fallback_timeout"]["default"] == 3
 
 
 def test_plugin_config_reads_delegation_section():
-    """PluginConfig 从配置组读取联动开关。"""
+    """PluginConfig 从协作配置组读取联动开关。"""
     from astrbot_plugin_self_learning.config import PluginConfig
 
     config = PluginConfig.create_from_config(
         {
-            "Cross_Plugin_Delegation_Settings": {
+            "Collaboration_Settings": {
                 "enable_emotion_delegation": True,
                 "emotion_service_provider": EMOTION_PLUGIN,
                 "enable_reply_judge_delegation": True,
                 "reply_judge_service_provider": REPLY_PLUGIN,
-                "delegation_service_timeout": 2,
+                "collaboration_fallback_timeout": 2,
             }
         }
     )
@@ -547,7 +548,7 @@ def test_plugin_config_reads_delegation_section():
     assert config.emotion_service_provider == EMOTION_PLUGIN
     assert config.enable_reply_judge_delegation is True
     assert config.reply_judge_service_provider == REPLY_PLUGIN
-    assert config.delegation_service_timeout == 2
+    assert config.collaboration_fallback_timeout == 2
 
 
 def test_plugin_config_defaults_keep_delegation_off():
