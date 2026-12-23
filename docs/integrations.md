@@ -136,8 +136,14 @@ service_delegation.reply.judge(group_id=..., user_id=..., message=..., is_group=
 - `services/social/social_context_injector.py`: `_format_affection_context` 与
   `_format_mood_context` 先走委托服务，未拿到数据时回退本地数据库 / 情绪管理器。
   这是提示词注入链路（`on_llm_request` → `LLMHookHandler` → 社交上下文）的唯一来源。
-- `services/response/intelligent_responder.py`: `should_respond` 先问 angel_heart，
-  拿到结论就直接采用；没有结论时回退到本地判断（私聊必回 / 群聊需被 @ 或唤醒）。
+- `main.py::on_message` → `_process_affection`: 先问 angel_heart 这条消息是否
+  值得 Bot 互动，拿到结论才纳入好感度分析；没有结论时回退到本地判断。
+
+  > 上游 6.0.0 起本插件不再拥有「是否回复」的本地决策（回复归属由功能融合层
+  > 交给 Group Chat Plus / LivingHello，`IntelligentResponder` 已随重构删除），
+  > 因此回复判断委托落在插件仍保留的等价判定上：好感度分析的门控。
+  > 明确 @ 或唤醒的消息一律照旧分析，不受委托结论影响；
+  > 委托未开启 / 服务不可用 / 返回不可识别时，行为与上游完全一致。
 
 委托服务的绑定分两层:
 

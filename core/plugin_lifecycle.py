@@ -332,6 +332,24 @@ class PluginLifecycle:
                 database_manager=p.db_manager,
                 affection_manager=p.affection_manager,
             )
+            # 学习节流：把闸门日统计从「每条消息一次读-改-写+commit」
+            # 改为「按时间窗口批量写入」，降低消息高峰时的 CPU/IO 与事务数。
+            from ..services.learning.learning_throttle import LearningBatchThrottle
+            p._learning_throttle = None
+            if getattr(plugin_config, "enable_learning_telemetry_batching", True):
+                p._learning_throttle = LearningBatchThrottle(
+                    p.emotion_gate.batch_writer,
+                    window_seconds=getattr(
+                        plugin_config, "learning_batch_window_seconds", 30
+                    ),
+                    max_keys_per_flush=getattr(
+                        plugin_config, "learning_batch_max_keys", 100
+                    ),
+                    max_concurrent_tasks=getattr(
+                        plugin_config, "learning_max_concurrent_tasks", 1
+                    ),
+                )
+                p.emotion_gate.set_batcher(p._learning_throttle)
             # 三阶段遗忘：周期清理长期未用/被反感的表达与黑话
             p.forgetting_manager = ForgettingManager(
                 config=plugin_config,
@@ -536,6 +554,20 @@ class PluginLifecycle:
             )
             logger.warning("插件将在数据库功能受限的情况下继续运行")
 
+        # ------ 学习节流：按窗口批量写入闸门日统计（DB 就绪后再启动）------
+        throttle = getattr(p, "_learning_throttle", None)
+        if throttle is not None:
+            try:
+                await throttle.start()
+                logger.info(
+                    f"[学习节流] 已启用批量写入：窗口 {throttle.window_seconds:.0f} 秒"
+                )
+            except Exception as exc:
+                logger.warning(f"[学习节流] 启动失败，退回逐条写入: {exc}")
+                p._learning_throttle = None
+                if getattr(p, "emotion_gate", None) is not None:
+                    p.emotion_gate.set_batcher(None)
+
         # ------ 好感度管理服务 ------
         if plugin_config.enable_affection_system and getattr(p, "affection_manager", None):
             try:
@@ -670,6 +702,15 @@ class PluginLifecycle:
                     "停止三阶段遗忘任务",
                     p.forgetting_manager.stop(),
                 )
+
+            # 2.8 停止学习节流（内部会做最后一次 flush，不丢待写遥测）
+            throttle = getattr(p, "_learning_throttle", None)
+            if throttle is not None:
+                await self._safe_step(
+                    "停止学习节流",
+                    throttle.stop(),
+                )
+                p._learning_throttle = None
 
             # 3. 取消后台任务（每个任务单独超时）
             logger.info("取消所有后台任务...")

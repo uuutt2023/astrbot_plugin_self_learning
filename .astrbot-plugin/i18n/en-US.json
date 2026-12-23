@@ -505,6 +505,26 @@
         "hint": "Timeout budget for collaborator service calls, so a slow collaborator cannot block the main flow."
       }
     },
+    "Learning_Throttle_Settings": {
+      "description": "Learning pipeline throttle",
+      "hint": "Turns per-message writes in the learning pipeline into windowed batch writes, lowering CPU/IO and database transaction count during message bursts. Enabled by default; disabling restores the original write-per-message behaviour.",
+      "enable_learning_telemetry_batching": {
+        "description": "Batch learning telemetry writes",
+        "hint": "When enabled the emotion learning gate daily stats are merged and written once per window, so the message hot path performs no database transaction. When disabled every message is written immediately: higher CPU, but the data is live."
+      },
+      "learning_batch_window_seconds": {
+        "description": "Batch window (seconds)",
+        "hint": "Minimum interval between two batch writes; results inside a window are merged into one transaction. 5-3600, default 30. A larger window flattens the peak but delays the telemetry panel."
+      },
+      "learning_batch_max_keys": {
+        "description": "Max groups per batch write",
+        "hint": "How many date+group buckets one batch write may cover; the rest wait for the next window so a single transaction stays small. 1-1000, default 100"
+      },
+      "learning_max_concurrent_tasks": {
+        "description": "Concurrent batch write limit",
+        "hint": "How many batch writes may be in flight at once. Default 1 (serial, so the read-modify-write of the daily stats cannot lose counts). Raising it improves throughput but may rarely overwrite same-day same-group counts."
+      }
+    },
     "V2_Architecture_Settings": {
       "description": "v2 architecture upgrade",
       "hint": "Advanced features: embedding vectorization, reranker sorting, knowledge engine, and memory engine.",

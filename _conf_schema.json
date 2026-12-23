@@ -575,6 +575,37 @@
       }
     }
   },
+  "Learning_Throttle_Settings": {
+    "description": "学习链路节流设置",
+    "type": "object",
+    "hint": "把学习链路里「每条消息一次」的写入改成按时间窗口批量写入，降低消息高峰时的 CPU/IO 与数据库事务数。默认开启，关闭后恢复逐条写入的原始行为。",
+    "items": {
+      "enable_learning_telemetry_batching": {
+        "description": "启用学习遥测批量写入",
+        "type": "bool",
+        "hint": "开启后情绪学习闸门的日统计改为按时间窗口合并写入（消息热路径上不再产生数据库事务）。关闭后逐条消息立即写入，CPU 占用更高但数据实时可见。",
+        "default": true
+      },
+      "learning_batch_window_seconds": {
+        "description": "批处理窗口（秒）",
+        "type": "int",
+        "hint": "两次批量写入之间的最小间隔，窗口内的判定结果会合并成一次事务。5-3600，默认 30。窗口越大峰值越平，遥测面板的数据延迟也越久",
+        "default": 30
+      },
+      "learning_batch_max_keys": {
+        "description": "单次批量最多写入的分组数",
+        "type": "int",
+        "hint": "一次批量写入最多覆盖多少个「日期+群组」分组，超出的留到下一个窗口，避免单次事务过大。1-1000，默认 100",
+        "default": 100
+      },
+      "learning_max_concurrent_tasks": {
+        "description": "并发批量写入任务上限",
+        "type": "int",
+        "hint": "同时在途的批量写入任务数量。默认 1（串行写入，保证日统计的读-改-写不丢计数）；调高可提升吞吐，但同一天同一群的计数在极小概率下可能互相覆盖",
+        "default": 1
+      }
+    }
+  },
   "Social_Context_Settings": {
     "description": "社交上下文注入设置",
     "type": "object",

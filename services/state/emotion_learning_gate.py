@@ -81,14 +81,28 @@ class EmotionLearningGate:
         config: Any = None,
         database_manager: Any = None,
         affection_manager: Any = None,
+        batcher: Any = None,
     ) -> None:
         self._config = config
         self._database_manager = database_manager
         self._affection_manager = affection_manager
+        # 批量落库器（LearningBatchThrottle）；未注入时退回逐条写入
+        self._batcher = batcher
         # 近期判定环形缓冲 + 累计计数（情绪板块遥测；日聚合另落库）
         self._recent: Deque[Dict[str, Any]] = deque(maxlen=50)
         self._counters: Dict[str, int] = {"accepted": 0, "skipped": 0}
         self._lock = asyncio.Lock()
+
+    # ------ 批量落库接入 ------
+
+    def set_batcher(self, batcher: Any) -> None:
+        """注入批量落库器；未注入时保持逐条写入的原始行为。"""
+        self._batcher = batcher
+
+    @property
+    def batch_writer(self) -> Any:
+        """供节流器使用的批量写入函数。"""
+        return self._write_daily_stats_batch
 
     # ------ 配置读取 ------
 
@@ -292,7 +306,24 @@ class EmotionLearningGate:
                 self._counters["skipped"] += 1
         # 落库失败不影响判定（遥测尽力而为）
         try:
-            await self._persist_daily_stat(group_id, result)
+            if self._batcher is not None:
+                # 批量模式：只累加内存桶，由节流器按时间窗口合并写入
+                stat_date = datetime.now().strftime("%Y-%m-%d")
+                factors = result.get("factors") or {}
+                await self._batcher.submit(
+                    (stat_date, group_id),
+                    {
+                        "accepted": 1 if result.get("decision") else 0,
+                        "skipped": 0 if result.get("decision") else 1,
+                        "total_score": float(result.get("score") or 0.0),
+                        "total_count": 1,
+                        "factor_sum": {
+                            key: float(value or 0.0) for key, value in factors.items()
+                        },
+                    },
+                )
+            else:
+                await self._persist_daily_stat(group_id, result)
         except Exception as exc:
             logger.debug(f"[EmotionGate] 写入日统计失败（忽略）: {exc}")
 
@@ -343,6 +374,70 @@ class EmotionLearningGate:
                     )
                 )
             await session.commit()
+
+    async def _write_daily_stats_batch(
+        self, batches: Dict[Any, Dict[str, Any]]
+    ) -> int:
+        """把一批 (stat_date, group_id) 增量一次事务写入日统计表。
+
+        批量模式由 LearningBatchThrottle 调用：所有 key 共用一个 session 与
+        一次 commit，替代逐条消息的读-改-写 + commit。
+        """
+        if not self._database_manager or not batches:
+            return 0
+        written = 0
+        async with self._database_manager.get_session() as session:
+            for key, delta in batches.items():
+                try:
+                    stat_date, group_id = key
+                except (TypeError, ValueError):
+                    continue
+                row = (
+                    await session.execute(
+                        LearningGateDailyStat.__table__.select()
+                        .where(LearningGateDailyStat.stat_date == stat_date)
+                        .where(LearningGateDailyStat.group_id == group_id)
+                    )
+                ).first()
+                factor_sum: Dict[str, float] = {}
+                if row is not None and row.factor_sum_json:
+                    try:
+                        factor_sum = json.loads(row.factor_sum_json) or {}
+                    except (TypeError, ValueError):
+                        factor_sum = {}
+                for name, value in (delta.get("factor_sum") or {}).items():
+                    factor_sum[name] = float(factor_sum.get(name, 0.0)) + float(value or 0.0)
+                accepted = int(delta.get("accepted") or 0)
+                skipped = int(delta.get("skipped") or 0)
+                total_count = int(delta.get("total_count") or 0)
+                score = float(delta.get("total_score") or 0.0)
+                if row is None:
+                    session.add(
+                        LearningGateDailyStat(
+                            stat_date=stat_date,
+                            group_id=group_id,
+                            accepted_count=accepted,
+                            skipped_count=skipped,
+                            total_score=score,
+                            total_count=total_count,
+                            factor_sum_json=json.dumps(factor_sum, ensure_ascii=False),
+                        )
+                    )
+                else:
+                    await session.execute(
+                        LearningGateDailyStat.__table__.update()
+                        .where(LearningGateDailyStat.id == row.id)
+                        .values(
+                            accepted_count=(row.accepted_count or 0) + accepted,
+                            skipped_count=(row.skipped_count or 0) + skipped,
+                            total_score=(row.total_score or 0.0) + score,
+                            total_count=(row.total_count or 0) + total_count,
+                            factor_sum_json=json.dumps(factor_sum, ensure_ascii=False),
+                        )
+                    )
+                written += 1
+            await session.commit()
+        return written
 
     # ------ 面板读取 ------
 

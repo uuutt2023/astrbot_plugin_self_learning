@@ -367,6 +367,12 @@ class PluginConfig(BaseModel):
     forgetting_protect_global_jargon: bool = True # 全局黑话不参与遗忘
     forgetting_negative_fast_track: bool = True # 负反馈/手动标记反感直接进入遗忘二期
 
+    # 学习链路节流配置（把「每条消息一次」的写入改成按窗口批量写入）
+    enable_learning_telemetry_batching: bool = True # 启用学习遥测批量写入
+    learning_batch_window_seconds: int = 30 # 批处理窗口（秒）
+    learning_batch_max_keys: int = 100 # 单次批量最多写入的分组数
+    learning_max_concurrent_tasks: int = 1 # 并发批量写入任务上限
+
     # 存储路径（内部配置，用户通常不需要修改）
     messages_db_path: Optional[str] = None
     learning_log_path: Optional[str] = None
@@ -677,6 +683,35 @@ class PluginConfig(BaseModel):
             mood_affect_affection=affection_settings.get('mood_affect_affection', True),
 
             # 情绪与学习联动配置
+            # 学习链路节流设置
+            enable_learning_telemetry_batching=bool(
+                _read_grouped_or_flat(
+                    config, 'Learning_Throttle_Settings',
+                    'enable_learning_telemetry_batching', True,
+                )
+            ),
+            learning_batch_window_seconds=int(
+                _read_grouped_or_flat(
+                    config, 'Learning_Throttle_Settings',
+                    'learning_batch_window_seconds', 30,
+                )
+                or 30
+            ),
+            learning_batch_max_keys=int(
+                _read_grouped_or_flat(
+                    config, 'Learning_Throttle_Settings',
+                    'learning_batch_max_keys', 100,
+                )
+                or 100
+            ),
+            learning_max_concurrent_tasks=int(
+                _read_grouped_or_flat(
+                    config, 'Learning_Throttle_Settings',
+                    'learning_max_concurrent_tasks', 1,
+                )
+                or 1
+            ),
+
             enable_emotion_learning_gate=emotion_gate_settings.get('enable_emotion_learning_gate', True),
             emotion_gate_threshold=emotion_gate_settings.get('emotion_gate_threshold', 0.3),
             enable_expression_forgetting=emotion_gate_settings.get('enable_expression_forgetting', True),

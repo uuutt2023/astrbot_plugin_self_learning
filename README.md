@@ -391,13 +391,31 @@ Provider 未配置时插件仍可加载，但 LLM 相关功能会降级并写入
 | --- | --- | --- |
 | `enable_emotion_delegation` | `false` | 好感度与 Bot 情绪改从 emotionai_pro 的 `emotion-state` 服务取数 |
 | `emotion_service_provider` | `""` | emotionai_pro 插件 ID，格式 `作者/插件名` |
-| `enable_reply_judge_delegation` | `false` | 「是否回复」改由 angel_heart 的 `reply-judge` 服务判断 |
+| `enable_reply_judge_delegation` | `false` | 「这条消息是否值得 Bot 互动」改由 angel_heart 的 `reply-judge` 服务判断 |
 | `reply_judge_service_provider` | `""` | angel_heart 插件 ID，格式 `作者/插件名` |
 
 关闭时行为与未引入委托完全一致。开启后若协作方未安装、未启用、服务 ID 不匹配、
 调用超时或抛异常，本插件会自动回退到本地数据与本地判断，并在日志中给出可读原因，
 不会中断主流程。协作方需要实现的契约清单见
 [功能融合文档](docs/integrations.md#进程内服务委托emotionai_pro--angel_heart)。
+
+---
+
+## 学习链路节流
+
+消息密集时，学习链路里「每条消息一次」的数据库写入会让事务数随群活跃度
+线性上升，CPU/IO 出现尖峰。「学习链路节流」配置组把这类写入改成**按时间窗口
+合并成一次批量写入**，默认开启：
+
+| 配置 | 默认值 | 作用 |
+| --- | --- | --- |
+| `enable_learning_telemetry_batching` | `true` | 把闸门日统计从逐条写入改为窗口批量写入；关闭后恢复原始行为 |
+| `learning_batch_window_seconds` | `30` | 两次批量写入之间的最小间隔，窗口内的判定结果合并成一次事务 |
+| `learning_batch_max_keys` | `100` | 单次批量最多覆盖的「日期+群组」分组数，超出的留到下一窗口 |
+| `learning_max_concurrent_tasks` | `1` | 同时在途的批量写入任务上限；默认串行，保证日统计计数不被覆盖 |
+
+节流只改变遥测落库的时机，**不改变学习语义**：闸门判定仍逐条生效，
+被放行/拦截的消息处理完全一致；遥测在窗口末尾或插件关停时统一写入，不丢数据。
 
 ---
 
