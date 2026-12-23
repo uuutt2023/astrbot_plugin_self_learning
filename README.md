@@ -404,6 +404,10 @@ angel_heart 的 `reply-judge` 判断。这项能力由「跨插件协作」配�
 协作拓扑、服务契约、调用时序与降级策略见
 [跨插件协作设计](docs/collaboration.md)。
 
+三个仓库统一使用 `feat/collab-phase1` 作为协作分支名（协作方：
+`uuutt2023/astrbot_plugin_emotionai_pro`、`uuutt2023/astrbot_plugin_angel_heart`），
+分支与 commit 锚点记录在 [协作分支说明](docs/collaboration.md#0-协作分支与仓库锚点)。
+
 ---
 
 ## 学习链路节流

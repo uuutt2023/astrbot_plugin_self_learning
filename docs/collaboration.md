@@ -4,6 +4,24 @@
 调用时序、配置面与降级策略。LivingMemory / Group Chat Plus / LivingHello 的
 「检测即跳过」式功能融合不在本文范围，见 [功能融合](integrations.md)。
 
+## 0. 协作分支与仓库锚点
+
+| 项目 | 值 |
+|---|---|
+| 本仓库协作分支 | `feat/collab-phase1` |
+| 本仓库协作提交 | `2d57e3b` feat(collaboration): 重构三插件协作流程，self_learning 作为消费方统一读取情绪与回复判断 |
+| 协作方 emotionai_pro | `uuutt2023/astrbot_plugin_emotionai_pro` @ `feat/collab-phase1`（提供 `emotion-state`） |
+| 协作方 angel_heart | `uuutt2023/astrbot_plugin_angel_heart` @ `feat/collab-phase1`（提供 `reply-judge`） |
+| 宿主版本要求 | AstrBot ≥ 4.30.4（`@service_contract` / `ctx.service` 属 beta 能力） |
+
+三个仓库统一使用 `feat/collab-phase1` 作为协作分支名。分支重命名不改动历史提交；
+旧分支 `feat/collab-emotion-angel` 已退役，内容可从 git 历史恢复。
+
+插件 ID 取自各插件 `metadata.yaml` 的 `author/name`。两个协作方 fork 保留上游署名，
+所以配置里的 provider 是 `foorgange/astrbot_plugin_emotionai_pro` 与
+`kawayiYokami/astrbot_plugin_angel_heart`，不是 GitHub 账号名。
+
+
 ## 1. 拓扑
 
 ```mermaid
