@@ -899,6 +899,7 @@
   },
   "Cross_Plugin_Delegation_Settings": {
     "description": "跨插件服务委托",
+    "type": "object",
     "hint": "把情绪/好感度与回复判断委托给 emotionai_pro / angel_heart 的进程内服务。两项委托默认关闭；关闭时本插件行为与未开启委托时完全一致。协作方未安装、未启用或服务 ID 不匹配时自动回退到本地逻辑，不会中断主流程。",
     "items": {
       "enable_emotion_delegation": {
