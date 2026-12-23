@@ -49,8 +49,8 @@ from astrbot_plugin_self_learning.services.social.social_context_injector import
     SocialContextInjector,
 )
 
-EMOTION_PLUGIN = "uuutt2023/astrbot_plugin_emotionai_pro"
-REPLY_PLUGIN = "uuutt2023/astrbot_plugin_angel_heart"
+EMOTION_PLUGIN = "foorgange/astrbot_plugin_emotionai_pro"
+REPLY_PLUGIN = "kawayiYokami/astrbot_plugin_angel_heart"
 
 
 # --------------------------------------------------------------------------

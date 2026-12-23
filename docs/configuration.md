@@ -453,11 +453,11 @@ WebUI 更新配置后如果包含重启项，响应消息会提示部分变更�
 | 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `enable_emotion_delegation` | 布尔 | `false` | **委托情绪与好感度**：开启后，本插件读取好感度与 Bot 情绪时改从 emotionai_pro 的 emotion-state 服务取数；服务不可用时回退到本地数据源。 |
-| `emotion_service_provider` | 文本 | `""` | **emotionai_pro 插件 ID**：格式为 作者/插件名，例如 uuutt2023/astrbot_plugin_emotionai_pro。留空表示不启用情绪委托。 |
-| `emotion_service_id` | 文本 | `emotion-state` | **情绪服务 ID**：emotionai_pro 提供的服务名，需为小写 kebab-case。协作方尚未实现该契约，默认值仅作占位。 |
+| `emotion_service_provider` | 文本 | `""` | **emotionai_pro 插件 ID**：格式为 作者/插件名，例如 foorgange/astrbot_plugin_emotionai_pro。留空表示不启用情绪委托。 |
+| `emotion_service_id` | 文本 | `emotion-state` | **情绪服务 ID**：emotionai_pro 提供的服务名，需为小写 kebab-case。协作方已实现该契约，默认值即实际服务名。 |
 | `enable_reply_judge_delegation` | 布尔 | `false` | **委托回复判断**：开启后，本插件判断是否回复时改用 angel_heart 的 reply-judge 服务结果；服务不可用时回退到本地判断逻辑。 |
-| `reply_judge_service_provider` | 文本 | `""` | **angel_heart 插件 ID**：格式为 作者/插件名，例如 uuutt2023/astrbot_plugin_angel_heart。留空表示不启用回复判断委托。 |
-| `reply_judge_service_id` | 文本 | `reply-judge` | **回复判断服务 ID**：angel_heart 提供的服务名，需为小写 kebab-case。协作方尚未实现该契约，默认值仅作占位。 |
+| `reply_judge_service_provider` | 文本 | `""` | **angel_heart 插件 ID**：格式为 作者/插件名，例如 kawayiYokami/astrbot_plugin_angel_heart。留空表示不启用回复判断委托。 |
+| `reply_judge_service_id` | 文本 | `reply-judge` | **回复判断服务 ID**：angel_heart 提供的服务名，需为小写 kebab-case。协作方已实现该契约，默认值即实际服务名。 |
 | `delegation_service_timeout` | 整数 | `4` | **服务调用超时（秒）**：调用协作方服务的超时预算，避免协作方响应缓慢阻塞主流程。 |
 
 ### MaiBot 增强

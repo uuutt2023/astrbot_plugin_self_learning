@@ -482,11 +482,11 @@
       },
       "emotion_service_provider": {
         "description": "emotionai_pro plugin ID",
-        "hint": "Formatted as author/plugin, e.g. uuutt2023/astrbot_plugin_emotionai_pro. Leave empty to keep emotion delegation off."
+        "hint": "Formatted as author/plugin, e.g. foorgange/astrbot_plugin_emotionai_pro. Leave empty to keep emotion delegation off."
       },
       "emotion_service_id": {
         "description": "Emotion service ID",
-        "hint": "Service name provided by emotionai_pro; must be lowercase kebab-case. The collaborator has not implemented this contract yet, so the default is a placeholder."
+        "hint": "Service name provided by emotionai_pro; must be lowercase kebab-case. The collaborator has implemented this contract, so the default is the real service name."
       },
       "enable_reply_judge_delegation": {
         "description": "Delegate reply judgement",
@@ -494,11 +494,11 @@
       },
       "reply_judge_service_provider": {
         "description": "angel_heart plugin ID",
-        "hint": "Formatted as author/plugin, e.g. uuutt2023/astrbot_plugin_angel_heart. Leave empty to keep reply judgement delegation off."
+        "hint": "Formatted as author/plugin, e.g. kawayiYokami/astrbot_plugin_angel_heart. Leave empty to keep reply judgement delegation off."
       },
       "reply_judge_service_id": {
         "description": "Reply judgement service ID",
-        "hint": "Service name provided by angel_heart; must be lowercase kebab-case. The collaborator has not implemented this contract yet, so the default is a placeholder."
+        "hint": "Service name provided by angel_heart; must be lowercase kebab-case. The collaborator has implemented this contract, so the default is the real service name."
       },
       "delegation_service_timeout": {
         "description": "Service call timeout (seconds)",

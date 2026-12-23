@@ -1,13 +1,14 @@
 """angel_heart 回复判断服务的消费端契约。
 
-现状：协作方分支 feat/collab-phase1-analysis **尚未**通过 @service_contract
-暴露任何服务（已核实：无 service_contract / register_service / provide 调用）。
-angel_heart 的秘书决策目前只存在于内部方法与事件负载中，未服务化。
+协作方已在 uuutt2023/astrbot_plugin_angel_heart 的 master 分支实现并注册了
+reply-judge 服务（见该仓库的 service_protocol.py 与
+contract/reply-judge/__init__.pyi）。本模块按消费端约定固化接口形状，
+只描述形状，不含协作方实现。
 
-协作方需要实现的契约（见 docs/integrations.md）::
+协作方实现的契约（见 docs/integrations.md）::
 
     服务 ID: reply-judge
-    提供方: <author>/astrbot_plugin_angel_heart
+    提供方: kawayiYokami/astrbot_plugin_angel_heart
 
     async def judge_reply(
         self, *, group_id: str, user_id: str, message: str, is_group: bool

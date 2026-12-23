@@ -911,13 +911,13 @@
       "emotion_service_provider": {
         "description": "emotionai_pro 插件 ID",
         "type": "string",
-        "hint": "格式为 作者/插件名，例如 uuutt2023/astrbot_plugin_emotionai_pro。留空表示不启用情绪委托。",
+        "hint": "格式为 作者/插件名，例如 foorgange/astrbot_plugin_emotionai_pro。留空表示不启用情绪委托。",
         "default": ""
       },
       "emotion_service_id": {
         "description": "情绪服务 ID",
         "type": "string",
-        "hint": "emotionai_pro 提供的服务名，需为小写 kebab-case。协作方尚未实现该契约，默认值仅作占位。",
+        "hint": "emotionai_pro 提供的服务名，需为小写 kebab-case。协作方已实现该契约，默认值即实际服务名。",
         "default": "emotion-state"
       },
       "enable_reply_judge_delegation": {
@@ -929,13 +929,13 @@
       "reply_judge_service_provider": {
         "description": "angel_heart 插件 ID",
         "type": "string",
-        "hint": "格式为 作者/插件名，例如 uuutt2023/astrbot_plugin_angel_heart。留空表示不启用回复判断委托。",
+        "hint": "格式为 作者/插件名，例如 kawayiYokami/astrbot_plugin_angel_heart。留空表示不启用回复判断委托。",
         "default": ""
       },
       "reply_judge_service_id": {
         "description": "回复判断服务 ID",
         "type": "string",
-        "hint": "angel_heart 提供的服务名，需为小写 kebab-case。协作方尚未实现该契约，默认值仅作占位。",
+        "hint": "angel_heart 提供的服务名，需为小写 kebab-case。协作方已实现该契约，默认值即实际服务名。",
         "default": "reply-judge"
       },
       "delegation_service_timeout": {

@@ -1,13 +1,14 @@
 """emotionai_pro 情绪 / 好感度服务的消费端契约。
 
-现状：协作方分支 feat/collab-phase1-analysis **尚未**通过 @service_contract
-暴露任何服务（已核实：无 service_contract / register_service / provide 调用）。
-因此这里按消费端约定固化接口形状，等协作方实现后即可直接联通。
+协作方已在 uuutt2023/astrbot_plugin_emotionai_pro 的 feat/collab-phase1-analysis
+分支实现并注册了 emotion-state 服务（见该仓库的 service_protocol.py 与
+contract/emotion-state/__init__.pyi）。本模块按消费端约定固化接口形状，
+只描述形状，不含协作方实现。
 
-协作方需要实现的契约（见 docs/integrations.md）::
+协作方实现的契约（见 docs/integrations.md）::
 
     服务 ID: emotion-state
-    提供方: <author>/astrbot_plugin_emotionai_pro
+    提供方: foorgange/astrbot_plugin_emotionai_pro
 
     async def get_affection(
         self, user_id: str, *, group_id: str = ""
