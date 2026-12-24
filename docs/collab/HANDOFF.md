@@ -118,6 +118,7 @@
 
 | 日期 | 变更 | commit |
 | --- | --- | --- |
+| 2026-12-24 | 协作配置项从顶级 `Collaboration_Settings` 组并入「功能融合」组（`Integration_Settings`）；插件配置页与 Dashboard 设置页共用 schema 渲染，协作项显示在功能融合分组下 | `b50a0db` |
 | 2026-12-24 | 修复插件 ID 大小写：宿主插件 ID 全小写，配置写成 `kawayiYokami/...` 会被判 `Invalid plugin ID` 并中断整个绑定；新增 `normalize_plugin_id` 归一化、非法 ID 降级、修正配置提示与全部文档 | `973f39c` |
 | 2026-12-23 | 分支统一为 `feat/collab-phase1`；清理 88 个与协作无关的测试；新增协作开发文档与交接文档 | `d60e930`（docs）、`0a9606d`（tests） |
 | 2026-12-23（更早） | 重构三插件协作流程：统一读取器 + 熔断 + 四个读取点接线 | `2d57e3b` |
