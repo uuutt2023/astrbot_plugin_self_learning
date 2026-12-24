@@ -65,8 +65,8 @@ def test_object_groups_have_items():
 
 
 def test_delegation_group_is_declared_as_object():
-    """跨插件协作分组必须完整声明（曾因缺 type 导致安装失败）。"""
-    group = _load_schema()["Collaboration_Settings"]
+    """功能融合分组必须完整声明（协作项也挂在其中，曾因缺 type 导致安装失败）。"""
+    group = _load_schema()["Integration_Settings"]
     assert group["type"] == "object"
     assert "items" in group
     for key in (

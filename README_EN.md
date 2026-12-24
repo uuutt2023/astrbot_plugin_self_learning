@@ -235,8 +235,9 @@ The two plugins complement each other perfectly: this plugin handles **learning 
 Besides the "function fusion" above, this plugin can act as a **consumer** and read
 collaborator state through AstrBot's in-process plugin services: emotion and
 affection come from emotionai_pro (`emotion-state`), and "is this message worth
-replying to" is decided by angel_heart (`reply-judge`). The `Collaboration_Settings`
-group controls this and is off by default:
+replying to" is decided by angel_heart (`reply-judge`). This is controlled by the
+collaboration entries inside the "Integrations" group (`Integration_Settings`)
+and is off by default:
 
 | Setting | Default | Effect |
 | --- | --- | --- |

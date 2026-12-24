@@ -114,7 +114,7 @@ class ReplyJudgeService(Protocol):
 
 ### 配置
 
-配置组: `Collaboration_Settings`
+配置位置: 「功能融合」模块（`Integration_Settings`）下的协作配置项
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |

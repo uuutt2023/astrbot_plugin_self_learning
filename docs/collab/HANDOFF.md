@@ -29,7 +29,7 @@
 | 统一读取器（委托优先 / 本地兜底） | `services/integration/delegation/reader.py::EmotionStateReader` | 已实现 |
 | 熔断与降级 | `services/integration/delegation/base.py`（`FAILURE_THRESHOLD=3`、`COOLDOWN_SECONDS=30`、`DEFAULT_FALLBACK_TIMEOUT=3.0`） | 已实现 |
 | 四个读取点接线 | `services/social/social_context_injector.py`、`services/commands/handlers.py::affection_status`、`affection_query.py::query`、`webui/services/emotion_board_service.py` | 已实现 |
-| 协作配置组 | `_conf_schema.json` 的 `Collaboration_Settings`；`config.py::_read_collaboration_value`（兼容旧组名 / 旧字段） | 已实现 |
+| 协作配置项（叠在耦合功能模块下） | `_conf_schema.json` 的 `Integration_Settings`（功能融合）组；`config.py::_read_collaboration_value`（兼容旧组名 / 旧字段） | 已实现 |
 | 协作状态快照 | `services/integration/delegation/status.py::collaboration_snapshot()` | 已实现 |
 | 协作相关单测 | `tests/unit/test_service_delegation.py`、`tests/unit/test_collaboration_readpoints.py`、`tests/unit/test_learning_context_service.py` 等 | 已实现 |
 | 学习遥测批量写入（性能优化，**非纯协作**） | `services/learning/learning_throttle.py`、`services/state/emotion_learning_gate.py`（提交 `efd51bb`） | 已实现 |
@@ -63,11 +63,12 @@
 5. **provider 填 GitHub 账号名、或填成大小写混合，都是错的**：宿主插件 ID = `metadata.yaml` 的 `author/name` **转小写**，两个协作方 fork 都保留上游署名 → `foorgange/astrbot_plugin_emotionai_pro`、`kawayiyokami/astrbot_plugin_angel_heart`。填 `kawayiYokami/...` 会被 `requires_services` 判为 `Invalid plugin ID` 并中断整个绑定（本插件现已用 `base.py::normalize_plugin_id` 自动转小写，但照抄最稳）。
 6. **服务 ID 必须小写 kebab-case**：`echo_me` / `EchoMe` 会被宿主拒绝。
 7. **`_conf_schema.json` 里任何节点缺 `type` → 插件安装失败**（宿主加载期 `KeyError: 'type'`）。改完 schema 必跑 `tests/unit/test_conf_schema_validity.py`；仓库自带的 `test_docs_config_reference.py` 用 `.get("type")`，**查不出**这个问题。
-8. **旧配置兼容**：旧组 `Cross_Plugin_Delegation_Settings` 与旧字段 `delegation_service_timeout` 仍由 `config.py::_read_collaboration_value` 读取，改名不丢开关状态。
+8. **旧配置兼容**：旧组 `Collaboration_Settings` / `Cross_Plugin_Delegation_Settings` 与旧字段 `delegation_service_timeout` 仍由 `config.py::_read_collaboration_value` 读取（优先级：`Integration_Settings` > 旧组名 > 更旧组名 > 顶层平铺键），改名不丢开关状态。
 9. **熔断参数**：`base.py` 连续失败 3 次进 30 秒冷却，一次成功即清零。
 10. **已删除的测试是有意为之**：`tests/_removed_tests.md` 记录了 88 个与协作无关的单测；不是丢了，需要时按清单从 git 历史取回。
 11. **pytest 必须加 `-o addopts=""`**：仓库 `pytest.ini` 的 `addopts` 依赖未安装的 pytest-cov / pytest-asyncio。
 12. **`efd51bb` 是性能优化不是契约改动**：`services/learning/learning_throttle.py` + `services/state/emotion_learning_gate.py`，别在协作分支上误当成契约变更回滚。
+13. **协作配置已并入「功能融合」模块**：2026-12-24 起 `_conf_schema.json` 的顶级 `Collaboration_Settings` 组被移除，7 个协作配置项移入「功能融合」组（`Integration_Settings`）。宿主加载时会按 schema 校正配置文件并**删除**已废弃的 `Collaboration_Settings` 组 —— 旧位置保存的开关会被重置为默认值（协作默认关闭），需要在「功能融合」下重新设置一次。
 
 ## 5. 验证清单
 
@@ -78,13 +79,16 @@
 | 3 | `python3 -m pytest tests/ -q -o addopts=""` | 关键协作用例全绿 | 缺 `sqlalchemy` / `fastapi` / `astrbot` 时失败数与基线一致即可 |
 | 4 | `python3 -m pytest tests/unit/test_service_delegation.py tests/unit/test_collaboration_readpoints.py tests/unit/test_conf_schema_validity.py tests/unit/test_docs_config_reference.py -q -o addopts=""` | 44 passed / 2 skipped | 2 个 skip 需要 sqlalchemy |
 | 5 | 把插件放进 AstrBot `data/plugins/`，重启 | 启动无异常；日志出现 learning-context 注册 | 宿主 < 4.30.4 会跳过注册，属正常 |
-| 6 | 配置填 `emotion_service_provider=foorgange/astrbot_plugin_emotionai_pro`、`enable_emotion_delegation=true` | 协作状态面板显示委托已启用 | provider 拼写错 |
-| 7 | 配置填 `reply_judge_service_provider=kawayiyokami/astrbot_plugin_angel_heart`、`enable_reply_judge_delegation=true` | 同上 | provider 大小写不对会被宿主判为 `Invalid plugin ID` |
+| 6 | 在「功能融合」模块下配置 `emotion_service_provider=foorgange/astrbot_plugin_emotionai_pro`、`enable_emotion_delegation=true` | 协作状态面板显示委托已启用 | provider 拼写错 |
+| 7 | 在「功能融合」模块下配置 `reply_judge_service_provider=kawayiyokami/astrbot_plugin_angel_heart`、`enable_reply_judge_delegation=true` | 同上 | provider 大小写不对会被宿主判为 `Invalid plugin ID` |
 | 8 | 群里发一条消息触发 LLM 请求 | 提示词注入里的好感度来自协作方，日志有 `[服务委托]` | 服务未注册 → 宿主版本过低 |
 | 9 | 故意把 `emotion_service_id` 改错 | 回退本地数据，日志有「服务不可用」；连续失败后出现冷却 | 直接报错说明降级路径被破坏 |
 | 10 | 改了 `_conf_schema.json` 后跑 `tests/unit/test_conf_schema_validity.py` | 通过 | 缺 `type` 会直接 KeyError |
 
 > 第 5-9 步需要**真实 AstrBot 实例**；第 2-4 步在缺依赖的精简环境里失败数可能与基线不同，按基线对比判定。
+>
+> **配置项位置**：协作配置项在插件配置页与 Dashboard 设置页都位于**「功能融合」**分组下
+> （两条渲染路径共用 `_conf_schema.json`），不再有独立的「跨插件协作」模块。
 
 ## 6. 跨仓库协作信息
 

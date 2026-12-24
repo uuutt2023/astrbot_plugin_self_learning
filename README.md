@@ -389,8 +389,8 @@ Provider 未配置时插件仍可加载，但 LLM 相关功能会降级并写入
 除了上面的「功能融合」（检测到目标插件已加载就跳过本地重叠能力），
 本插件还可以作为**消费方**，通过 AstrBot 的进程内插件服务直接**读取**协作方状态：
 情绪与好感度来自 emotionai_pro 的 `emotion-state`，「这条消息是否值得互动」由
-angel_heart 的 `reply-judge` 判断。这项能力由「跨插件协作」配置组
-（`Collaboration_Settings`）控制，默认全部关闭：
+angel_heart 的 `reply-judge` 判断。这项能力由「功能融合」模块
+（`Integration_Settings`）中的协作配置项控制，默认全部关闭：
 
 | 配置 | 默认值 | 作用 |
 | --- | --- | --- |

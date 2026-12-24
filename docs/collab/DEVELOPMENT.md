@@ -74,7 +74,7 @@ services/social/social_context_injector.py  提示词注入读取点
 services/commands/handlers.py          /好感度 命令读取点
 affection_query.py                     LLM 只读查询工具读取点
 webui/services/emotion_board_service.py 情绪面板读取点
-_conf_schema.json / config.py          配置（Collaboration_Settings 组）
+_conf_schema.json / config.py          配置（Integration_Settings / 功能融合 组）
 tests/                                 保留的协作相关单测 + _removed_tests.md
 docs/collaboration.md                  协作拓扑 / 契约 / 时序总览
 ```
@@ -161,7 +161,10 @@ sequenceDiagram
 
 ## 6. 配置项
 
-配置组：`Collaboration_Settings`（`_conf_schema.json`，对应 `config.py` 的 `PluginConfig` 同名字段）。
+配置位置：**原有「功能融合」模块**（`_conf_schema.json` 的 `Integration_Settings` 组）下的协作配置项，
+与 LivingMemory / Group Chat Plus / LivingHello 的耦合开关同组展示；**不再单开顶级配置组**。
+读取由 `config.py::_read_collaboration_value` 完成（`Integration_Settings` 优先，兼容旧组名 / 旧字段），
+字段与 `config.py` 的 `PluginConfig` 同名。
 
 | 配置键 | 类型 | 默认值 | 作用 |
 | --- | --- | --- | --- |
@@ -185,6 +188,16 @@ sequenceDiagram
 > **插件 ID 必须全小写**：宿主把 `author/name` 转小写生成插件 ID，`requires_services`
 > 会拒绝含大写字母的 ID（`Invalid plugin ID`）。本插件在 `base.py::normalize_plugin_id`
 > 里先归一化再绑定，配置里照抄全小写最稳。
+
+> **WebUI / 插件配置页的渲染方式**：AstrBot 原生插件配置页与本插件 Dashboard 设置页
+> （`webui/blueprints/config.py` 的 `/config/schema` → `webui/services/config_service.py::_build_group_schema()`）
+> **都按 `_conf_schema.json` 驱动渲染**，前端没有任何分组名硬编码（`web_src/` 里搜不到
+> `Integration_Settings` / `Collaboration_Settings`）。因此把协作字段放进 `Integration_Settings.items`
+> 就会同时出现在两处的「功能融合」分组下 —— 不需要改前端，也不需要重新构建 `web_res/` 静态资源。
+>
+> **注意：Dashboard 的分组只有一层**（group → fields）。`config_service._build_field_spec()`
+> 不支持 `type: object` 的嵌套子分组（会退化成普通文本框渲染），所以协作项只能**平铺**在
+> `Integration_Settings.items` 下，不能做成组内子分组。
 
 ## 7. 开发环境与运行
 

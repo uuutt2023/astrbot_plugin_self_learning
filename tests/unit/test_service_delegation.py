@@ -570,9 +570,11 @@ def test_invalid_provider_id_does_not_break_attach():
 
 
 def test_conf_schema_declares_delegation_group():
-    """配置 schema 中存在协作配置组，且默认全部关闭。"""
+    """协作配置项挂在「功能融合」组下，且默认全部关闭。"""
     schema = json.loads((PACKAGE_ROOT / "_conf_schema.json").read_text(encoding="utf-8"))
-    group = schema["Collaboration_Settings"]
+    # 协作配置不再单开顶级组，统一叠在原有耦合功能（功能融合）模块下
+    assert "Collaboration_Settings" not in schema
+    group = schema["Integration_Settings"]
     items = group["items"]
     assert items["enable_emotion_delegation"]["default"] is False
     assert items["enable_reply_judge_delegation"]["default"] is False
@@ -581,6 +583,9 @@ def test_conf_schema_declares_delegation_group():
     assert items["emotion_service_id"]["default"] == EMOTION_STATE_SERVICE_ID
     assert items["reply_judge_service_id"]["default"] == REPLY_JUDGE_SERVICE_ID
     assert items["collaboration_fallback_timeout"]["default"] == 3
+    # 原有耦合功能项不受影响
+    assert items["delegate_memory_to_livingmemory"]["default"] is True
+    assert items["livingmemory_plugin_name"]["default"] == "LivingMemory"
 
 
 def test_plugin_config_reads_delegation_section():
@@ -589,7 +594,7 @@ def test_plugin_config_reads_delegation_section():
 
     config = PluginConfig.create_from_config(
         {
-            "Collaboration_Settings": {
+            "Integration_Settings": {
                 "enable_emotion_delegation": True,
                 "emotion_service_provider": EMOTION_PLUGIN,
                 "enable_reply_judge_delegation": True,

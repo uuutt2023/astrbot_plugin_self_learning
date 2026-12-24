@@ -134,7 +134,9 @@ class ReplyJudgeService(Protocol):
 
 ## 3. 配置
 
-配置组：`Collaboration_Settings`（`_conf_schema.json` 的单一事实源）。
+配置位置：**「功能融合」模块**（`_conf_schema.json` 的 `Integration_Settings` 组）下的协作配置项，
+与 LivingMemory / Group Chat Plus / LivingHello 的耦合开关同组展示；不再单开顶级配置组。
+`_conf_schema.json` 仍是单一事实源。
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
@@ -269,7 +271,7 @@ sequenceDiagram
   契约形状见 `contract/learning-context/__init__.pyi`。
 - **新增协作方**：在 `collab/` 增加契约模块与 `.pyi` 存根，在
   `services/integration/delegation/` 增加对应委托网关与读取点接线，
-  再在 `Collaboration_Settings` 增加开关即可；宿主侧无需改动。
+  再在 `Integration_Settings` 增加开关即可；宿主侧无需改动。
 
 ## 9. 验证
 

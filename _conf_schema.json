@@ -845,7 +845,7 @@
   "Integration_Settings": {
     "description": "功能融合",
     "type": "object",
-    "hint": "与专门插件协同：记忆交给 LivingMemory；回复决策和生成可交给 Group Chat Plus，也可把回复决策交给 LivingHello。本插件保留学习、审查、黑话、表达方式和上下文注入能力。若同时使用 LightRAG hybrid/mix 查询与 LivingMemory 委托，可能显著增加 LLM 调用与 token 消耗。",
+    "hint": "与专门插件协同：记忆交给 LivingMemory；回复决策和生成可交给 Group Chat Plus，也可把回复决策交给 LivingHello；情绪/好感度读取可委托给 emotionai_pro，回复判断可委托给 angel_heart。本插件保留学习、审查、黑话、表达方式和上下文注入能力。协作类委托默认关闭，关闭时本插件行为与未开启协作时完全一致；协作方未安装、未启用或服务 ID 不匹配时自动回退到本地逻辑，不会中断主流程。若同时使用 LightRAG hybrid/mix 查询与 LivingMemory 委托，可能显著增加 LLM 调用与 token 消耗。",
     "items": {
       "delegate_memory_to_livingmemory": {
         "description": "记忆委托给 LivingMemory",
@@ -894,14 +894,7 @@
         "type": "string",
         "hint": "用于检测 LivingHello 插件是否已加载。通常保持默认值即可。",
         "default": "LivingHello"
-      }
-    }
-  },
-  "Collaboration_Settings": {
-    "description": "跨插件协作",
-    "type": "object",
-    "hint": "把情绪/好感度读取委托给 emotionai_pro，把回复判断委托给 angel_heart 的进程内服务。两项委托默认关闭；关闭时本插件行为与未开启协作时完全一致。协作方未安装、未启用或服务 ID 不匹配时自动回退到本地逻辑，不会中断主流程。",
-    "items": {
+      },
       "enable_emotion_delegation": {
         "description": "委托情绪与好感度",
         "type": "bool",

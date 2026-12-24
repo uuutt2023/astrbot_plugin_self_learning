@@ -439,7 +439,7 @@
     },
     "Integration_Settings": {
       "description": "功能融合",
-      "hint": "与专门插件协同：记忆交给 LivingMemory；回复决策和生成可交给 Group Chat Plus，也可把回复决策交给 LivingHello。本插件保留学习、审查、黑话、表达方式和上下文注入能力。",
+      "hint": "与专门插件协同：记忆交给 LivingMemory；回复决策和生成可交给 Group Chat Plus，也可把回复决策交给 LivingHello；情绪/好感度读取可委托给 emotionai_pro，回复判断可委托给 angel_heart。本插件保留学习、审查、黑话、表达方式和上下文注入能力。协作类委托默认关闭，关闭时本插件行为与未开启协作时完全一致；协作方未安装、未启用或服务 ID 不匹配时自动回退到本地逻辑，不会中断主流程。",
       "delegate_memory_to_livingmemory": {
         "description": "记忆委托给 LivingMemory",
         "hint": "开启后，检测到 LivingMemory 插件已加载时，本插件不再写入或注入本地长期记忆，避免双重记忆系统互相污染。"
@@ -471,11 +471,7 @@
       "livinghello_plugin_name": {
         "description": "LivingHello 插件名",
         "hint": "用于检测 LivingHello 插件是否已加载。通常保持默认值即可。"
-      }
-    },
-    "Collaboration_Settings": {
-      "description": "跨插件协作",
-      "hint": "把情绪/好感度读取委托给 emotionai_pro，把回复判断委托给 angel_heart 的进程内服务。两项委托默认关闭；关闭时本插件行为与未开启协作时完全一致。协作方未安装、未启用或服务 ID 不匹配时自动回退到本地逻辑，不会中断主流程。",
+      },
       "enable_emotion_delegation": {
         "description": "委托情绪与好感度",
         "hint": "开启后，本插件读取好感度与 Bot 情绪时改从 emotionai_pro 的 emotion-state 服务取数，覆盖提示词注入、/好感度 命令、好感度只读查询与情绪面板四处读取点；服务不可用时回退到本地数据源。"

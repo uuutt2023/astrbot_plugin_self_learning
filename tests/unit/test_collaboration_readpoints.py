@@ -408,11 +408,11 @@ def test_legacy_collaboration_config_is_still_honoured():
 
 
 def test_collaboration_schema_group_defaults_are_off():
-    """新配置组默认全部关闭，超时默认 3 秒。"""
+    """协作配置默认全部关闭，超时默认 3 秒（挂在功能融合组下）。"""
     schema = json.loads(
         (PACKAGE_ROOT / "_conf_schema.json").read_text(encoding="utf-8")
     )
-    group = schema["Collaboration_Settings"]
+    group = schema["Integration_Settings"]
     items = group["items"]
     assert items["enable_emotion_delegation"]["default"] is False
     assert items["enable_reply_judge_delegation"]["default"] is False

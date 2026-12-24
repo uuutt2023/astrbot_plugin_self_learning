@@ -136,7 +136,7 @@ WebUI 更新配置后如果包含重启项，响应消息会提示部分变更�
 
 ## 完整配置参考
 
-以下 165 个配置项按 26 个配置组列出，内容与 AstrBot 插件配置页一致。
+以下 165 个配置项按 25 个配置组列出，内容与 AstrBot 插件配置页一致。
 
 ### 依赖安装
 
@@ -431,7 +431,7 @@ WebUI 更新配置后如果包含重启项，响应消息会提示部分变更�
 
 配置组：`Integration_Settings`
 
-> 与专门插件协同：记忆交给 LivingMemory；回复决策和生成可交给 Group Chat Plus，也可把回复决策交给 LivingHello。本插件保留学习、审查、黑话、表达方式和上下文注入能力。若同时使用 LightRAG hybrid/mix 查询与 LivingMemory 委托，可能显著增加 LLM 调用与 token 消耗。
+> 与专门插件协同：记忆交给 LivingMemory；回复决策和生成可交给 Group Chat Plus，也可把回复决策交给 LivingHello；情绪/好感度读取可委托给 emotionai_pro，回复判断可委托给 angel_heart。本插件保留学习、审查、黑话、表达方式和上下文注入能力。协作类委托默认关闭，关闭时本插件行为与未开启协作时完全一致；协作方未安装、未启用或服务 ID 不匹配时自动回退到本地逻辑，不会中断主流程。若同时使用 LightRAG hybrid/mix 查询与 LivingMemory 委托，可能显著增加 LLM 调用与 token 消耗。
 
 | 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
@@ -443,15 +443,6 @@ WebUI 更新配置后如果包含重启项，响应消息会提示部分变更�
 | `disable_local_reply_when_delegated` | 布尔 | `true` | **委托时禁用本地回复**：开启后，只有检测到 Group Chat Plus 或已开启委托的 LivingHello 时才禁用本插件本地回复器；目标插件未加载或委托未开启时保留兼容降级。 |
 | `delegate_reply_to_livinghello` | 布尔 | `false` | **回复决策交给 LivingHello**：开启后，检测到 LivingHello 插件已加载且 Group Chat Plus 委托未生效时，本插件不再接管回复决策，由 LivingHello 判断是否接话。默认关闭，避免升级后静默改变现有行为。Group Chat Plus 已加载且其委托开关开启时优先。 |
 | `livinghello_plugin_name` | 文本 | `LivingHello` | **LivingHello 插件名**：用于检测 LivingHello 插件是否已加载。通常保持默认值即可。 |
-
-### 跨插件协作
-
-配置组：`Collaboration_Settings`
-
-> 把情绪/好感度读取委托给 emotionai_pro，把回复判断委托给 angel_heart 的进程内服务。两项委托默认关闭；关闭时本插件行为与未开启协作时完全一致。协作方未安装、未启用或服务 ID 不匹配时自动回退到本地逻辑，不会中断主流程。
-
-| 字段 | 类型 | 默认值 | 说明 |
-| --- | --- | --- | --- |
 | `enable_emotion_delegation` | 布尔 | `false` | **委托情绪与好感度**：开启后，本插件读取好感度与 Bot 情绪时改从 emotionai_pro 的 emotion-state 服务取数，覆盖提示词注入、/好感度 命令、好感度只读查询与情绪面板四处读取点；服务不可用时回退到本地数据源。 |
 | `emotion_service_provider` | 文本 | `""` | **emotionai_pro 插件 ID**：格式为 作者/插件名，例如 foorgange/astrbot_plugin_emotionai_pro。宿主插件 ID 全为小写（metadata.yaml 的 author/name 转小写），本插件会自动转小写，建议直接照抄。留空表示不启用情绪委托。 |
 | `emotion_service_id` | 文本 | `emotion-state` | **情绪服务 ID**：emotionai_pro 提供的服务名，需为小写 kebab-case。协作方已实现该契约，默认值即实际服务名。 |

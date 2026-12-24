@@ -22,11 +22,14 @@ POSTGRESQL_DB_TYPE_ALIASES = {"postgres", "pg", "pgsql"}
 HIGH_COST_LIGHTRAG_QUERY_MODES = {"hybrid", "mix"}
 CACHE_FRIENDLY_LLM_HOOK_TARGET = "extra_user_content_parts"
 LEGACY_LLM_HOOK_TARGETS = {"system_prompt", "prompt"}
-COLLABORATION_SETTINGS_GROUP = "Collaboration_Settings"
-"""跨插件协作配置组（与 _conf_schema.json 保持同名）。"""
+INTEGRATION_SETTINGS_GROUP = "Integration_Settings"
+"""功能融合配置组：跨插件协作配置项挂在此组下（与 _conf_schema.json 保持同名）。"""
 
-LEGACY_COLLABORATION_SETTINGS_GROUP = "Cross_Plugin_Delegation_Settings"
-"""旧协作配置组名，仅用于兼容升级前已保存的配置文件。"""
+LEGACY_COLLABORATION_SETTINGS_GROUP = "Collaboration_Settings"
+"""旧协作配置组名（曾是顶级组），仅用于兼容升级前已保存的配置文件。"""
+
+OLDEST_COLLABORATION_SETTINGS_GROUP = "Cross_Plugin_Delegation_Settings"
+"""更早的协作配置组名，仅用于兼容升级前已保存的配置文件。"""
 
 DEFAULT_COLLABORATION_FALLBACK_TIMEOUT = 3.0
 """协作方服务调用超时默认值（秒）。"""
@@ -120,7 +123,11 @@ def _read_collaboration_value(
     if not isinstance(config_like, dict):
         return default
     legacy_key = _LEGACY_COLLABORATION_FIELD_ALIASES.get(field_key)
-    for group_key in (COLLABORATION_SETTINGS_GROUP, LEGACY_COLLABORATION_SETTINGS_GROUP):
+    for group_key in (
+        INTEGRATION_SETTINGS_GROUP,
+        LEGACY_COLLABORATION_SETTINGS_GROUP,
+        OLDEST_COLLABORATION_SETTINGS_GROUP,
+    ):
         group = config_like.get(group_key)
         if not isinstance(group, dict):
             continue
@@ -455,7 +462,7 @@ class PluginConfig(BaseModel):
     include_mood_info: bool = True # 注入Bot情绪信息
     context_injection_position: str = "end" # 上下文注入位置: "start" 或 "end"
 
-    # 跨插件协作设置（与_conf_schema.json的Collaboration_Settings一致）
+    # 跨插件协作设置（挂在 _conf_schema.json 的 Integration_Settings 组下）
     # 默认全部关闭：关闭时本插件行为与未引入协作时完全一致。
     enable_emotion_delegation: bool = False # 情绪/好感度委托给 emotionai_pro
     emotion_service_provider: str = "" # emotionai_pro 插件 ID（author/name）

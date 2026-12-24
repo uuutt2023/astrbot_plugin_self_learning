@@ -439,7 +439,7 @@
     },
     "Integration_Settings": {
       "description": "Integrations",
-      "hint": "Coordinate with specialized plugins: delegate memory to LivingMemory; reply decisions/generation to Group Chat Plus, or reply decisions to LivingHello.",
+      "hint": "Coordinate with specialized plugins: delegate memory to LivingMemory; reply decisions/generation to Group Chat Plus, or reply decisions to LivingHello; emotion/affection reads to emotionai_pro and reply judgement to angel_heart. Collaboration delegations are off by default; with them off this plugin behaves exactly as before, and a missing or disabled collaborator falls back to local logic without breaking the main flow.",
       "delegate_memory_to_livingmemory": {
         "description": "Delegate memory to LivingMemory",
         "hint": "When LivingMemory is loaded, this plugin no longer writes or injects local long-term memory, avoiding double-memory contamination."
@@ -471,11 +471,7 @@
       "livinghello_plugin_name": {
         "description": "LivingHello plugin name",
         "hint": "Used to detect whether the LivingHello plugin is loaded. Usually keep the default."
-      }
-    },
-    "Collaboration_Settings": {
-      "description": "Cross-plugin collaboration",
-      "hint": "Delegate emotion/affection reads to emotionai_pro and reply judgement to angel_heart through the in-process plugin services. Both delegations are off by default; with them off this plugin behaves exactly as before. If a collaborator is missing, disabled, or exposes a different service ID, the plugin falls back to its local logic without breaking the main flow.",
+      },
       "enable_emotion_delegation": {
         "description": "Delegate emotion and affection",
         "hint": "When enabled, affection and Bot mood are read from the emotionai_pro emotion-state service instead of the local data source, covering the prompt injection, the /affection command, the read-only affection query and the emotion board. Falls back to local data when the service is unavailable."
