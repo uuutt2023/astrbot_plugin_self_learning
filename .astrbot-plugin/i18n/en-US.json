@@ -83,6 +83,14 @@
       "reinforce_provider_id": {
         "description": "Reinforcement model provider",
         "hint": "Provider used for reinforcement learning. A capable model is recommended."
+      },
+      "enable_jev_filter": {
+        "description": "Enable Jev filtering",
+        "hint": "Use the AstrBot decision provider (Decision Provider, Jev) for message filtering. Requires AstrBot >= 4.29.4. When disabled, chat model filtering is used as before."
+      },
+      "jev_filter_provider_id": {
+        "description": "Jev filter decision provider",
+        "hint": "Decision provider ID used for message filtering. Leave empty to use the current default decision provider in AstrBot. Only takes effect when Jev filtering is enabled."
       }
     },
     "Learning_Parameters": {

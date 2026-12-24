@@ -2,6 +2,19 @@
 
 所有重要更改都将记录在此文件中。
 
+## [未发布]
+
+### 新功能：筛选流程支持 Jev（判断提供商）
+
+“筛选信息流程”现在可选使用 AstrBot 的判断提供商（Decision Provider，Jev）做二值判断，替代“聊天模型生成文本再解析置信度”的做法。
+
+- `Model_Configuration` 新增 `enable_jev_filter`（布尔，默认 `false`）与 `jev_filter_provider_id`（文本，默认留空）。默认关闭，关闭时行为与原有版本完全一致。
+- 判定走 `self.context.decision.ask()` 的布尔问题，返回的 `DecisionBooleanAnswer.probability` 即“该消息值得保留”的置信度，归一化到 0-1 后与既有 `confidence_threshold` 比较，下游消费逻辑不变。
+- 判断提供商不可用、超时或返回非法结果时捕获 `DecisionError`：有聊天模型时回退到 `filter_provider_id` 的聊天模型筛选，两者都不可用时按原有降级行为放行；日志带 `provider_id` 与异常摘要。
+- 判断提供商的连接信息统一由 AstrBot「模型提供商 → 判断」管理，插件不硬编码 API Key / endpoint / 模型名。
+- Jev 筛选需要 AstrBot >= 4.29.4；插件在更早版本仍可安装，该开关会被自动忽略并写日志。`refine_provider_id` / `reinforce_provider_id` 的输出是文档与 JSON 结构化内容，仍只使用聊天模型。
+- 新增回归测试：类型化答案映射为筛选结果、阈值上下边界、DecisionError 回退聊天模型、无可用 Provider 时安全降级、默认关闭时行为不变。
+
 ## [6.0.1] - 2026-12-23
 
 ### 修复：数据目录识别与迁移的更名健壮性（市场审查回归）

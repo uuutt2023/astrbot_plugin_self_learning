@@ -212,11 +212,20 @@ http://127.0.0.1:7833
 
 1. 备份当前人格。
 2. 设置学习目标：`Target_Settings.target_qq_list` 和 `target_blacklist`。
-3. 设置 Provider：`filter_provider_id`、`refine_provider_id`、`reinforce_provider_id`。
+3. 设置 Provider：`filter_provider_id`、`refine_provider_id`、`reinforce_provider_id`；可选开启 Jev 筛选（`enable_jev_filter` + `jev_filter_provider_id`，需 AstrBot >= 4.29.4）。
 4. 配置数据库：默认 PostgreSQL，会自动创建缺失数据库、schema 和表；可显式切换 SQLite 或 MySQL。
 5. 按需开启表达学习、黑话学习、自动学习、记忆图和知识图谱。
 
 Provider 未配置时插件仍可加载，但 LLM 相关功能会降级并写入日志。
+
+#### Jev（判断提供商）筛选
+
+筛选流程可选使用 AstrBot 的判断提供商（Decision Provider，Jev）完成二值判断，而不是让聊天模型生成文本再解析置信度：
+
+- **启用**：插件配置 `Model_Configuration` → `enable_jev_filter` 打开，`jev_filter_provider_id` 选择判断提供商（留空则用 AstrBot 当前默认判断提供商）。
+- **前提**：AstrBot >= 4.29.4，且已在「模型提供商 → 判断」中配置好判断提供商；插件不保存任何 API Key / endpoint / 模型名。
+- **回退**：判断提供商不可用或调用失败时自动回退到 `filter_provider_id` 的聊天模型筛选；两者都不可用时按原有降级行为放行，不会崩溃。
+- **默认关闭**，关闭时与原有版本行为完全一致。详见 [配置文档](docs/configuration.md#jev判断提供商筛选)。
 
 ---
 

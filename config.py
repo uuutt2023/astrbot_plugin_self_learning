@@ -293,6 +293,10 @@ class PluginConfig(BaseModel):
     refine_provider_id: Optional[str] = None # 提炼模型使用的提供商ID
     reinforce_provider_id: Optional[str] = None # 强化模型使用的提供商ID
 
+    # 筛选流程的判断提供商（Jev / Decision Provider，需要 AstrBot >= 4.29.4）
+    enable_jev_filter: bool = False # 是否用判断提供商完成消息筛选（默认关闭，保持原有聊天模型筛选行为）
+    jev_filter_provider_id: Optional[str] = None # 判断提供商ID；留空使用 AstrBot 当前默认判断提供商
+
     # v2 Architecture: Embedding provider (framework-managed)
     embedding_provider_id: Optional[str] = None
 
@@ -581,12 +585,24 @@ class PluginConfig(BaseModel):
         reinforce_provider_id = _read_grouped_or_flat(
             config, 'Model_Configuration', 'reinforce_provider_id', None
         )
+        enable_jev_filter = bool(
+            _read_grouped_or_flat(
+                config, 'Model_Configuration', 'enable_jev_filter', False
+            )
+        )
+        jev_filter_provider_id = _read_grouped_or_flat(
+            config, 'Model_Configuration', 'jev_filter_provider_id', None
+        )
+        if isinstance(jev_filter_provider_id, str):
+            jev_filter_provider_id = jev_filter_provider_id.strip() or None
 
         # 添加调试日志：显示原始配置数据
         logger.info(f" [配置加载] Model_Configuration原始数据: {model_configuration}")
         logger.info(f" [配置加载] filter_provider_id: {filter_provider_id}")
         logger.info(f" [配置加载] refine_provider_id: {refine_provider_id}")
         logger.info(f" [配置加载] reinforce_provider_id: {reinforce_provider_id}")
+        logger.info(f" [配置加载] enable_jev_filter: {enable_jev_filter}")
+        logger.info(f" [配置加载] jev_filter_provider_id: {jev_filter_provider_id}")
 
         learning_params = config.get('Learning_Parameters', {})
         filter_params = config.get('Filter_Parameters', {})
@@ -654,6 +670,8 @@ class PluginConfig(BaseModel):
             filter_provider_id=filter_provider_id,
             refine_provider_id=refine_provider_id,
             reinforce_provider_id=reinforce_provider_id,
+            enable_jev_filter=enable_jev_filter,
+            jev_filter_provider_id=jev_filter_provider_id,
 
             # v2 Architecture
             embedding_provider_id=v2_settings.get('embedding_provider_id', None),

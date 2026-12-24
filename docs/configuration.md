@@ -32,10 +32,25 @@ Provider 未配置不会阻止插件加载。`FrameworkLLMAdapter` 会延迟重�
 WebUI 按 AstrBot Provider 类型过滤下拉选项:
 
 - `filter_provider_id`, `refine_provider_id`, `reinforce_provider_id`: `chat_completion`
+- `jev_filter_provider_id`: `decision`
 - `embedding_provider_id`: `embedding`
 - `rerank_provider_id`: `rerank`
 
-下拉为空时先在 AstrBot Provider 管理里创建对应类型的 Provider。聊天模型不会混入 embedding / rerank 下拉框。
+下拉为空时先在 AstrBot Provider 管理里创建对应类型的 Provider。聊天模型不会混入 embedding / rerank 下拉框，判断提供商也有独立下拉框（AstrBot 的「模型提供商 → 判断」）。
+
+### Jev（判断提供商）筛选
+
+筛选流程可以改用 AstrBot 的判断提供商（Decision Provider，Jev）做二值判断，替代"聊天模型生成文本再解析置信度"的做法：
+
+- `enable_jev_filter`（布尔，默认 `false`）：是否启用 Jev 筛选。默认关闭，关闭时行为与原有版本完全一致。
+- `jev_filter_provider_id`（文本，默认留空）：判断提供商 ID。留空则使用 AstrBot 当前默认判断提供商。
+
+判断提供商的连接信息（API Key、endpoint、模型名）统一在 AstrBot「模型提供商 → 判断」中管理，插件不保存也不代填任何凭据。
+
+- **版本要求**：Jev 筛选需要 AstrBot >= 4.29.4（判断提供商随该版本引入）。插件本身仍可在更早版本安装；低于该版本时该开关会被自动忽略并写日志，不会影响其他功能。
+- **判定语义**：判断提供商返回布尔答案及其概率，概率即"该消息值得保留"的置信度，与聊天模型路径共用同一个 `confidence_threshold` 阈值口径，下游消费逻辑不变。
+- **回退策略**：判断提供商不可用、超时或返回非法结果时，插件捕获 `DecisionError` 并回退到 `filter_provider_id` 对应的聊天模型筛选；两者都不可用时按原有降级行为放行并写日志，不会崩溃。
+- **影响范围**：仅作用于"筛选信息流程"（实时 LLM 筛选）。`refine_provider_id` / `reinforce_provider_id` 的输出是文档与 JSON 结构化内容，仍只使用聊天模型。
 
 ### 黑话联网释义
 
@@ -136,7 +151,7 @@ WebUI 更新配置后如果包含重启项，响应消息会提示部分变更�
 
 ## 完整配置参考
 
-以下 165 个配置项按 25 个配置组列出，内容与 AstrBot 插件配置页一致。
+以下 167 个配置项按 25 个配置组列出，内容与 AstrBot 插件配置页一致。
 
 ### 依赖安装
 
@@ -195,6 +210,8 @@ WebUI 更新配置后如果包含重启项，响应消息会提示部分变更�
 | `filter_provider_id` | 文本 | `null` | **筛选模型提供商**：用于消息筛选的提供商，建议选择速度快、成本低的模型如gpt-4o-mini |
 | `refine_provider_id` | 文本 | `null` | **提炼模型提供商**：用于深度分析和提炼对话风格的提供商，建议选择能力强的模型如gpt-4o |
 | `reinforce_provider_id` | 文本 | `null` | **强化模型提供商**：用于强化学习的提供商，建议选择能力强的模型 |
+| `enable_jev_filter` | 布尔 | `false` | **启用Jev筛选**：使用AstrBot判断提供商（Decision Provider，Jev）完成消息筛选，需要AstrBot >= 4.29.4。关闭时沿用聊天模型筛选 |
+| `jev_filter_provider_id` | 文本 | `""` | **Jev筛选判断提供商**：用于消息筛选的判断提供商ID，留空则使用AstrBot当前默认判断提供商。仅在启用Jev筛选时生效 |
 
 ### 学习参数
 

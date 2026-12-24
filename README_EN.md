@@ -199,6 +199,7 @@ Set the following key items in the AstrBot admin panel:
 - **Learning Target** — Specify user QQ IDs to learn from (leave empty to learn from everyone)
 - **Model Configuration** — Set the Provider IDs for filter and refinement models
 - **Learning Frequency** — Auto-learning interval (default: 6 hours)
+- **Jev Filtering (optional)** — Turn on `enable_jev_filter` to filter messages with an AstrBot decision provider (Jev) instead of a chat model; requires AstrBot >= 4.29.4. Disabled by default, so the original behaviour is unchanged.
 - **Database** — Defaults to PostgreSQL with automatic database/schema/table creation; SQLite and MySQL remain available as explicit choices
 
 More configuration options are available in the WebUI settings page.

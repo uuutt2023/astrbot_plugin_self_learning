@@ -158,6 +158,17 @@ MULTIDIMENSIONAL_ANALYZER_FILTER_MESSAGE_PROMPT = """
 请只返回一个0-1之间的数值，不需要其他说明。
 """
 
+# 判断提供商（Jev / Decision Provider）筛选指令。
+# 判断提供商返回的是类型化答案（True/False 及概率），不要求“请只返回一个数值”
+# 这类文本格式；消息文本与人格描述通过 state 传入，指令只描述判定标准。
+JEV_FILTER_MESSAGE_INSTRUCTIONS = """
+判断下面这条群聊消息是否值得作为当前人格的学习样本保留。
+只有同时满足以下条件时判定为 True，否则判定为 False：
+1. 与当前人格的对话风格和兴趣高度匹配；
+2. 消息内容特征鲜明、不平淡，具有独特性或深度；
+3. 对学习当前人格的对话模式和知识有积极意义。
+"""
+
 MULTIDIMENSIONAL_ANALYZER_EVALUATE_MESSAGE_QUALITY_PROMPT = """
 你是一个专业的对话质量评估专家，请根据以下标准对一条消息进行多维度量化评分。
 评分范围为0到1，0表示非常低，1表示非常高。

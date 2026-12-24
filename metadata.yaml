@@ -13,6 +13,8 @@ tags:
   - "智能分析"
 homepage: ""
 license: "AGPL-3.0"
+# 插件本体的安装门槛保持不变；仅“筛选流程的 Jev（判断提供商）选项”需要
+# AstrBot >= 4.29.4（判断提供商随该版本引入），低版本会忽略该开关并写日志。
 astrbot_version: ">=4.11.4"
 category: "ai_context"
 support_platforms:
@@ -26,6 +28,7 @@ views:
     description: "自主学习插件的内嵌管理面板。"
 features:
   - "智能消息抓取和筛选"
+  - "筛选流程可选使用Jev判断提供商（AstrBot >= 4.29.4）"
   - "双层LLM模型分析（弱模型筛选 + 强模型提炼）"
   - "自动人格和对话风格优化"
   - "可配置QQ号目标列表"

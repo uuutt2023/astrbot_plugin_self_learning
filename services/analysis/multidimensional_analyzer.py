@@ -308,33 +308,78 @@ class MultidimensionalAnalyzer:
         """
         使用 LLM 对消息进行智能筛选，判断其是否与当前人格匹配、特征鲜明且有学习意义。
         返回 True 表示消息通过筛选，False 表示不通过。
+
+        筛选有两条可选路径：
+
+        1. 判断提供商（Jev / Decision Provider）：``enable_jev_filter`` 开启时优先使用。
+           判断提供商返回类型化答案，True 的概率即置信度，与聊天模型路径的
+           置信度语义一致，下游消费逻辑不变。
+        2. 聊天模型（原有路径）：``filter_provider_id`` 对应的 chat_completion
+           Provider 生成文本，再按既有规则解析置信度。
+
+        判断提供商不可用或调用失败时回退到聊天模型筛选；两条路径都不可用时
+        沿用原有降级行为（放行并写日志）。
         """
         # 使用框架适配器
-        if self.llm_adapter and self.llm_adapter.has_filter_provider() and self.llm_adapter.providers_configured > 0:
-            prompt = self.prompts.MULTIDIMENSIONAL_ANALYZER_FILTER_MESSAGE_PROMPT.format(
-                current_persona_description=current_persona_description,
-                message_text=message_text
-            )
-            try:
-                response = await self.llm_adapter.filter_chat_completion(
-                    prompt=prompt,
-                    temperature=0.1
+        adapter = self.llm_adapter
+        use_jev = bool(
+            adapter
+            and callable(getattr(adapter, "has_jev_filter_provider", None))
+            and adapter.has_jev_filter_provider() is True
+        )
+        use_chat = bool(
+            adapter
+            and adapter.has_filter_provider()
+            and adapter.providers_configured > 0
+        )
+
+        if use_jev:
+            instructions = getattr(self.prompts, "JEV_FILTER_MESSAGE_INSTRUCTIONS", None)
+            if instructions:
+                confidence = await adapter.jev_filter_decision(
+                    instructions=instructions,
+                    state={
+                        "current_persona_description": current_persona_description,
+                        "message_text": message_text,
+                    },
                 )
-                if response:
-                    # 解析置信度
-                    numbers = re.findall(r'0\.\d+|1\.0|0', response.strip())
-                    if numbers:
-                        confidence = min(float(numbers[0]), 1.0)
-                        logger.debug(f"消息筛选置信度: {confidence} (阈值: {self.config.confidence_threshold})")
-                        return confidence >= self.config.confidence_threshold
-                logger.warning(f"框架适配器筛选未返回有效置信度，消息默认不通过筛选。")
-                return False
-            except Exception as e:
-                logger.error(f"LLM消息筛选失败: {e}")
-                return False
-        else:
+                if confidence is not None:
+                    logger.debug(f"Jev消息筛选置信度: {confidence} (阈值: {self.config.confidence_threshold})")
+                    return confidence >= self.config.confidence_threshold
+                if not use_chat:
+                    logger.warning(
+                        "Jev筛选不可用且未配置聊天模型筛选Provider，本次筛选降级为直接通过。"
+                    )
+                    return True
+                logger.warning("Jev筛选不可用，回退到聊天模型筛选。")
+            else:
+                logger.warning("Jev筛选指令缺失，回退到聊天模型筛选。")
+
+        if not use_chat:
             logger.warning("筛选模型未配置，无法进行LLM消息筛选，跳过此步骤")
             return True
+
+        prompt = self.prompts.MULTIDIMENSIONAL_ANALYZER_FILTER_MESSAGE_PROMPT.format(
+            current_persona_description=current_persona_description,
+            message_text=message_text
+        )
+        try:
+            response = await adapter.filter_chat_completion(
+                prompt=prompt,
+                temperature=0.1
+            )
+            if response:
+                # 解析置信度
+                numbers = re.findall(r'0\.\d+|1\.0|0', response.strip())
+                if numbers:
+                    confidence = min(float(numbers[0]), 1.0)
+                    logger.debug(f"消息筛选置信度: {confidence} (阈值: {self.config.confidence_threshold})")
+                    return confidence >= self.config.confidence_threshold
+            logger.warning(f"框架适配器筛选未返回有效置信度，消息默认不通过筛选。")
+            return False
+        except Exception as e:
+            logger.error(f"LLM消息筛选失败: {e}")
+            return False
 
     async def evaluate_message_quality_with_llm(self, message_text: str, current_persona_description: str) -> Dict[str, float]:
         """

@@ -83,6 +83,14 @@
       "reinforce_provider_id": {
         "description": "强化模型提供商",
         "hint": "用于强化学习的提供商，建议选择能力强的模型"
+      },
+      "enable_jev_filter": {
+        "description": "启用Jev筛选",
+        "hint": "使用AstrBot判断提供商（Decision Provider，Jev）完成消息筛选，需要AstrBot >= 4.29.4。关闭时沿用聊天模型筛选"
+      },
+      "jev_filter_provider_id": {
+        "description": "Jev筛选判断提供商",
+        "hint": "用于消息筛选的判断提供商ID，留空则使用AstrBot当前默认判断提供商。仅在启用Jev筛选时生效"
       }
     },
     "Learning_Parameters": {

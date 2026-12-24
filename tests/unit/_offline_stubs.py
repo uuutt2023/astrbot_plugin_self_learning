@@ -173,6 +173,76 @@ def _install_astrbot() -> None:
             self.id = provider_id
             self.provider_name = provider_name
 
+    class ProviderType(enum.Enum):
+        """Provider 类型（与宿主 astrbot.api.provider.ProviderType 一致）。"""
+
+        CHAT_COMPLETION = "chat_completion"
+        SPEECH_TO_TEXT = "speech_to_text"
+        TEXT_TO_SPEECH = "text_to_speech"
+        EMBEDDING = "embedding"
+        RERANK = "rerank"
+        DECISION = "decision"
+
+    class DecisionError(RuntimeError):
+        """判断提供商不可用或返回非法结果（与宿主语义一致）。"""
+
+    class DecisionBooleanQuestion:
+        """布尔判断问题（与宿主 astrbot.api.provider.DecisionBooleanQuestion 一致）。"""
+
+        def __init__(self, instructions: str, criteria: Any = None) -> None:
+            self.instructions = instructions
+            self.criteria = criteria
+
+    class DecisionChoiceQuestion:
+        """选项判断问题。"""
+
+        def __init__(self, instructions: str, criteria: Any) -> None:
+            self.instructions = instructions
+            self.criteria = criteria
+
+    class DecisionScoreQuestion:
+        """评分判断问题。"""
+
+        def __init__(self, instructions: str, criteria: Any) -> None:
+            self.instructions = instructions
+            self.criteria = criteria
+
+    class DecisionBooleanAnswer:
+        """布尔判断答案。"""
+
+        def __init__(self, probability: float) -> None:
+            self.probability = probability
+
+    class DecisionChoiceAnswer:
+        """选项判断答案。"""
+
+        def __init__(
+            self,
+            choice: str,
+            probability: float = 0.0,
+            probabilities: Any = None,
+            confidence: float = 0.0,
+        ) -> None:
+            self.choice = choice
+            self.probability = probability
+            self.probabilities = probabilities or {}
+            self.confidence = confidence
+
+    class DecisionScoreAnswer:
+        """评分判断答案。"""
+
+        def __init__(
+            self,
+            score: float,
+            legend: Any = None,
+            probabilities: Any = None,
+            confidence: float = 0.0,
+        ) -> None:
+            self.score = score
+            self.legend = legend or {}
+            self.probabilities = probabilities or {}
+            self.confidence = confidence
+
     class Context:
         pass
 
@@ -213,6 +283,14 @@ def _install_astrbot() -> None:
     provider_mod.ProviderRequest = ProviderRequest
     provider_mod.LLMResponse = LLMResponse
     provider_mod.Provider = Provider
+    provider_mod.ProviderType = ProviderType
+    provider_mod.DecisionError = DecisionError
+    provider_mod.DecisionBooleanQuestion = DecisionBooleanQuestion
+    provider_mod.DecisionChoiceQuestion = DecisionChoiceQuestion
+    provider_mod.DecisionScoreQuestion = DecisionScoreQuestion
+    provider_mod.DecisionBooleanAnswer = DecisionBooleanAnswer
+    provider_mod.DecisionChoiceAnswer = DecisionChoiceAnswer
+    provider_mod.DecisionScoreAnswer = DecisionScoreAnswer
     star_mod.Context = Context
     star_mod.Star = Star
     star_mod.StarTools = StarTools

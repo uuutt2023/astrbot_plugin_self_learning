@@ -29,6 +29,13 @@ class FrameworkLLMAdapter:
         self._filter_inflight: Dict[str, asyncio.Task] = {}
         self._unavailable_provider_ids: Dict[str, str] = {}
 
+        # 判断提供商（Jev / Decision Provider）筛选：需要 AstrBot >= 4.29.4。
+        # 默认关闭，开启后仅影响“筛选信息流程”，聊天模型筛选路径保持不变。
+        self.jev_filter_enabled: bool = False
+        self.jev_filter_provider_id: Optional[str] = None
+        self._jev_filter_last_failure_at: float = 0.0
+        self._jev_filter_failure_log_interval: float = 60.0
+
         # 添加调用统计
         self.call_stats = {
             'filter': {'total_calls': 0, 'total_time': 0, 'errors': 0},
@@ -53,6 +60,15 @@ class FrameworkLLMAdapter:
         logger.info(f" - filter_provider_id: {config.filter_provider_id}")
         logger.info(f" - refine_provider_id: {config.refine_provider_id}")
         logger.info(f" - reinforce_provider_id: {config.reinforce_provider_id}")
+
+        # 读取判断提供商（Jev）筛选配置
+        self.jev_filter_enabled = bool(getattr(config, "enable_jev_filter", False))
+        raw_jev_provider_id = getattr(config, "jev_filter_provider_id", None)
+        self.jev_filter_provider_id = (
+            str(raw_jev_provider_id).strip() if raw_jev_provider_id else ""
+        ) or None
+        logger.info(f" - enable_jev_filter: {self.jev_filter_enabled}")
+        logger.info(f" - jev_filter_provider_id: {self.jev_filter_provider_id}")
 
         # 获取所有可用的Provider列表作为备选
         available_providers = []
@@ -108,6 +124,35 @@ class FrameworkLLMAdapter:
                     
         if self.filter_provider:
             self.providers_configured += 1
+
+        # 初始化Jev筛选Provider（判断提供商，与聊天模型互不影响）
+        if self.jev_filter_enabled:
+            decision_type = getattr(ProviderType, "DECISION", None)
+            if decision_type is None:
+                # 旧版 AstrBot 没有判断提供商，直接关闭该功能而不是让调用反复报错
+                self.jev_filter_enabled = False
+                logger.warning(
+                    " [LLM适配器] 当前 AstrBot 不支持判断提供商（Decision Provider），"
+                    "已忽略Jev筛选配置。启用该功能需要 AstrBot >= 4.29.4。"
+                )
+            elif self.jev_filter_provider_id:
+                jev_provider = self.context.get_provider_by_id(self.jev_filter_provider_id)
+                if not jev_provider:
+                    logger.warning(f"找不到Jev筛选判断Provider: {self.jev_filter_provider_id}")
+                else:
+                    jev_provider_meta = jev_provider.meta()
+                    if jev_provider_meta.provider_type != decision_type:
+                        # 不静默改用别的判断提供商：保留配置值，调用时由 DecisionError
+                        # 显式失败并回退到聊天模型筛选。
+                        logger.error(
+                            f"Jev筛选Provider类型错误: {self.jev_filter_provider_id} 是 "
+                            f"{jev_provider_meta.provider_type.value} 类型，"
+                            f"需要 {decision_type.value} 类型"
+                        )
+                    else:
+                        logger.info(f"Jev筛选Provider已配置: {self.jev_filter_provider_id}")
+            else:
+                logger.info("Jev筛选未指定判断提供商，将使用AstrBot当前默认判断提供商")
                 
         # 初始化提炼Provider
         if config.refine_provider_id:
@@ -155,7 +200,13 @@ class FrameworkLLMAdapter:
         
         # 友好的配置状态提示
         if self.providers_configured == 0:
-            logger.error(" 没有可用的AI模型Provider。请在AstrBot中配置至少一个CHAT_COMPLETION类型的Provider，并在插件配置中指定Provider ID。")
+            if self.jev_filter_enabled:
+                logger.warning(
+                    " 没有可用的CHAT_COMPLETION类型AI模型Provider。Jev筛选仍可使用，"
+                    "但提炼、强化等依赖聊天模型的功能会降级或跳过。"
+                )
+            else:
+                logger.error(" 没有可用的AI模型Provider。请在AstrBot中配置至少一个CHAT_COMPLETION类型的Provider，并在插件配置中指定Provider ID。")
         elif self.providers_configured < 3:
             logger.info(f" 已配置 {self.providers_configured}/3 个AI模型Provider。部分高级功能可能使用简化算法。")
         else:
@@ -456,6 +507,95 @@ class FrameworkLLMAdapter:
         finally:
             if owns_task and self._filter_inflight.get(cache_key) is task:
                 self._filter_inflight.pop(cache_key, None)
+
+    def has_jev_filter_provider(self) -> bool:
+        """是否启用了判断提供商（Jev）筛选。
+
+        这里只反映配置意图；判断提供商是否真的可用在调用时判定，
+        不可用时由调用方回退到聊天模型筛选。
+        """
+        return bool(self.jev_filter_enabled)
+
+    def _log_jev_failure(self, reason: str) -> None:
+        """记录Jev筛选失败日志。
+
+        日志必须带 provider_id 与异常摘要便于排查；同一时间窗内的重复失败
+        降级为 debug，避免群聊高频消息刷屏。
+        """
+        provider_label = self.jev_filter_provider_id or "default"
+        message = "[LLM适配器] " + reason + "（provider_id=" + provider_label + "）"
+        now = time.time()
+        if now - self._jev_filter_last_failure_at < self._jev_filter_failure_log_interval:
+            logger.debug(message)
+        else:
+            logger.warning(message)
+        self._jev_filter_last_failure_at = now
+
+    async def jev_filter_decision(
+        self,
+        instructions: str,
+        state: Optional[Dict[str, Any]] = None,
+    ) -> Optional[float]:
+        """用判断提供商（Decision Provider / Jev）完成一次二值筛选判断。
+
+        与聊天模型筛选不同，判断提供商返回的是类型化答案而不是自由文本：
+        这里用布尔问题提问，返回的 ``DecisionBooleanAnswer.probability``
+        即“该消息值得保留”的概率，归一化成 0-1 置信度交给调用方，
+        调用方再与既有阈值比较，下游消费逻辑无需改动。
+
+        Args:
+            instructions: 判断指令，需要模型回答“这条消息是否值得保留”。
+            state: 传给判断提供商的上下文（消息文本、人格描述等）。
+
+        Returns:
+            0-1 之间的置信度。判断提供商不可用、调用失败或返回结果不合法时
+            返回 None，由调用方决定回退策略（聊天模型筛选或安全降级）。
+        """
+        if not self.jev_filter_enabled:
+            return None
+
+        start_time = time.time()
+        self.call_stats['filter']['total_calls'] += 1
+
+        try:
+            from astrbot.api.provider import (
+                DecisionBooleanAnswer,
+                DecisionBooleanQuestion,
+                DecisionError,
+            )
+        except ImportError as exc:
+            self.call_stats['filter']['errors'] += 1
+            self._log_jev_failure(
+                "当前 AstrBot 不支持判断提供商（Decision Provider），Jev筛选不可用: " + str(exc)
+            )
+            return None
+
+        try:
+            decision_service = getattr(self.context, "decision", None)
+            if decision_service is None:
+                raise DecisionError("当前宿主未提供 context.decision")
+            answers = await decision_service.ask(
+                {"answer": DecisionBooleanQuestion(instructions=instructions)},
+                state,
+                provider_id=self.jev_filter_provider_id,
+            )
+            answer = answers.get("answer") if hasattr(answers, "get") else None
+            if not isinstance(answer, DecisionBooleanAnswer):
+                raise DecisionError(
+                    "判断提供商返回了非布尔答案: " + type(answer).__name__
+                )
+            confidence = float(answer.probability)
+            return max(0.0, min(1.0, confidence))
+        except DecisionError as exc:
+            self.call_stats['filter']['errors'] += 1
+            self._log_jev_failure("Jev筛选调用失败: " + str(exc))
+            return None
+        except Exception as exc:
+            self.call_stats['filter']['errors'] += 1
+            self._log_jev_failure("Jev筛选调用异常: " + str(exc))
+            return None
+        finally:
+            self.call_stats['filter']['total_time'] += time.time() - start_time
     
     async def refine_chat_completion(
         self,
