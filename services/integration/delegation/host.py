@@ -17,7 +17,7 @@ from typing import Any
 
 from astrbot.api import logger
 
-from .base import DEFAULT_FALLBACK_TIMEOUT, ServiceClient
+from .base import DEFAULT_FALLBACK_TIMEOUT, ServiceClient, normalize_plugin_id
 from .components import build_service_component
 from .emotion import EmotionDelegate, build_emotion_client
 from .reader import EmotionStateReader
@@ -70,18 +70,22 @@ class ServiceDelegationHost:
 
     @property
     def emotion_provider(self) -> str:
-        """emotionai_pro 插件 ID（author/name）。"""
-        return str(
+        """emotionai_pro 插件 ID（author/name，已归一化成小写）。
+
+        宿主里的插件 ID 一律小写（metadata.yaml 的 author/name 转小写），
+        这里先归一化再使用，用户填成大写也能正确命中。
+        """
+        return normalize_plugin_id(
             read_config_value(self._config, "emotion_service_provider", "") or ""
-        ).strip()
+        )
 
     @property
     def emotion_service_id(self) -> str:
-        """情绪服务 ID。"""
+        """情绪服务 ID（小写，与宿主注册的服务名一致）。"""
         return str(
             read_config_value(self._config, "emotion_service_id", "emotion-state")
             or "emotion-state"
-        ).strip()
+        ).strip().lower()
 
     @property
     def reply_enabled(self) -> bool:
@@ -92,18 +96,22 @@ class ServiceDelegationHost:
 
     @property
     def reply_provider(self) -> str:
-        """angel_heart 插件 ID（author/name）。"""
-        return str(
+        """angel_heart 插件 ID（author/name，已归一化成小写）。
+
+        宿主里的插件 ID 一律小写（metadata.yaml 的 author/name 转小写），
+        这里先归一化再使用，用户填成大写也能正确命中。
+        """
+        return normalize_plugin_id(
             read_config_value(self._config, "reply_judge_service_provider", "") or ""
-        ).strip()
+        )
 
     @property
     def reply_service_id(self) -> str:
-        """回复判断服务 ID。"""
+        """回复判断服务 ID（小写，与宿主注册的服务名一致）。"""
         return str(
             read_config_value(self._config, "reply_judge_service_id", "reply-judge")
             or "reply-judge"
-        ).strip()
+        ).strip().lower()
 
     @property
     def timeout(self) -> float:
@@ -165,34 +173,34 @@ class ServiceDelegationHost:
 
         self._components = []
         if self.emotion.enabled:
-            component = build_service_component(
-                self.emotion_provider, self.emotion_service_id, self.EMOTION_FIELD
-            )
-            if component is not None:
-                self.emotion.bind_component(component, self.EMOTION_FIELD)
-                try:
+            try:
+                component = build_service_component(
+                    self.emotion_provider, self.emotion_service_id, self.EMOTION_FIELD
+                )
+                if component is not None:
+                    self.emotion.bind_component(component, self.EMOTION_FIELD)
                     attach(component)
                     self._components.append(component)
-                except Exception as exc:  # noqa: BLE001 —— attach 失败不应阻断加载
-                    logger.warning(
-                        f"[服务委托] 绑定情绪服务组件失败："
-                        f"plugin={self.emotion_provider} error={type(exc).__name__}: {exc}"
-                    )
+            except Exception as exc:  # noqa: BLE001 —— attach 失败不应阻断加载
+                logger.warning(
+                    f"[服务委托] 绑定情绪服务组件失败："
+                    f"plugin={self.emotion_provider} error={type(exc).__name__}: {exc}"
+                )
 
         if self.reply.enabled:
-            component = build_service_component(
-                self.reply_provider, self.reply_service_id, self.REPLY_FIELD
-            )
-            if component is not None:
-                self.reply.bind_component(component, self.REPLY_FIELD)
-                try:
+            try:
+                component = build_service_component(
+                    self.reply_provider, self.reply_service_id, self.REPLY_FIELD
+                )
+                if component is not None:
+                    self.reply.bind_component(component, self.REPLY_FIELD)
                     attach(component)
                     self._components.append(component)
-                except Exception as exc:  # noqa: BLE001 —— attach 失败不应阻断加载
-                    logger.warning(
-                        f"[服务委托] 绑定回复判断服务组件失败："
-                        f"plugin={self.reply_provider} error={type(exc).__name__}: {exc}"
-                    )
+            except Exception as exc:  # noqa: BLE001 —— attach 失败不应阻断加载
+                logger.warning(
+                    f"[服务委托] 绑定回复判断服务组件失败："
+                    f"plugin={self.reply_provider} error={type(exc).__name__}: {exc}"
+                )
 
         self._attached = True
         self.log_status()

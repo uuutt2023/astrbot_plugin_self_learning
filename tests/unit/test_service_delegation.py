@@ -50,7 +50,9 @@ from astrbot_plugin_self_learning.services.social.social_context_injector import
 )
 
 EMOTION_PLUGIN = "foorgange/astrbot_plugin_emotionai_pro"
-REPLY_PLUGIN = "kawayiYokami/astrbot_plugin_angel_heart"
+# 宿主的插件 ID = metadata.yaml 的 author/name 转小写，因此这里必须全小写；
+# 写成 "kawayiYokami/..." 会被 requires_services 判为 Invalid plugin ID。
+REPLY_PLUGIN = "kawayiyokami/astrbot_plugin_angel_heart"
 
 
 # --------------------------------------------------------------------------
@@ -485,6 +487,58 @@ def test_attach_declares_components_for_enabled_delegations():
         assert requirements
         assert requirements[0].plugin_id in (EMOTION_PLUGIN, REPLY_PLUGIN)
 
+
+def test_provider_id_is_normalized_to_lowercase():
+    """配置里写成大小写混合时，绑定用的插件 ID 会被归一化成小写。
+
+    宿主的插件 ID 由 metadata.yaml 的 author/name 转小写生成，且
+    requires_services 会拒绝含大写字母的 ID；不归一化就会直接绑定失败。
+    """
+    context = _context()
+    host = ServiceDelegationHost(
+        context,
+        _config(
+            enable_emotion_delegation=True,
+            emotion_service_provider="FooRGange/AstrBot_Plugin_EmotionAI_Pro",
+            enable_reply_judge_delegation=True,
+            reply_judge_service_provider="kawayiYokami/astrbot_plugin_angel_heart",
+        ),
+    )
+    host.setup()
+    components = host.attach()
+    assert len(components) == 2
+    plugin_ids = {
+        requirement.plugin_id
+        for component in components
+        for requirement in getattr(component, "__astrbot_service_requirements__", ())
+    }
+    assert plugin_ids == {
+        "foorgange/astrbot_plugin_emotionai_pro",
+        "kawayiyokami/astrbot_plugin_angel_heart",
+    }
+
+
+def test_mixed_case_provider_still_reaches_the_service():
+    """provider 写成大小写混合时，仍然能命中协作方服务。"""
+    service = _FakeReplyService()
+    context = _context({f"{REPLY_PLUGIN}:{REPLY_JUDGE_SERVICE_ID}": service})
+    host = ServiceDelegationHost(
+        context,
+        _config(
+            enable_reply_judge_delegation=True,
+            reply_judge_service_provider="kawayiYokami/astrbot_plugin_angel_heart",
+        ),
+    )
+    host.setup()
+    assert host.reply_provider == REPLY_PLUGIN
+    assert host.reply.client.plugin_id == REPLY_PLUGIN
+    should_reply, verdict = asyncio.run(
+        resolve_should_reply(
+            host.reply, group_id="g1", user_id="u1", message="hi", is_group=True
+        )
+    )
+    assert should_reply is True
+    assert service.calls == [("g1", "u1", "hi", True)]
 
 def test_attach_is_noop_when_delegations_disabled():
     """委托关闭时不 attach 任何组件。"""

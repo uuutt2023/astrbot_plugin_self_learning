@@ -21,6 +21,8 @@ from typing import Any
 
 from astrbot.api import logger
 
+from .base import normalize_plugin_id
+
 __all__ = ["ServiceComponent", "build_service_component", "service_api_available"]
 
 
@@ -73,14 +75,18 @@ def build_service_component(
     """构造一个声明了单个服务依赖的组件。
 
     Args:
-        plugin_id: 协作方插件 ID，格式 author/name。
+        plugin_id: 协作方插件 ID，格式 author/name。大小写会被归一化成小写，
+            因为宿主的插件 ID 一律小写，且 ``requires_services`` 会拒绝
+            含大写字母的 ID。
         service_id: 协作方服务 ID，小写 kebab-case。
         field: 宿主注入句柄时使用的属性名。
 
     Returns:
         组件实例；当前宿主不支持插件服务或声明非法时返回 None。
     """
-    if not plugin_id or not service_id:
+    normalized_plugin_id = normalize_plugin_id(plugin_id)
+    normalized_service_id = (service_id or "").strip().lower()
+    if not normalized_plugin_id or not normalized_service_id:
         return None
     try:
         from astrbot.api.star import ServiceRequirement, requires_services
@@ -93,17 +99,22 @@ def build_service_component(
 
     try:
         requirement = ServiceRequirement(
-            field=field, plugin_id=plugin_id, service_id=service_id
+            field=field,
+            plugin_id=normalized_plugin_id,
+            service_id=normalized_service_id,
         )
+
+        # 装饰器会校验 plugin_id / service_id 是否合法，非法时抛 ValueError。
+        # 必须在 try 内，否则一次配置笔误会连带中断整个 attach()。
+        @requires_services([requirement])
+        class _RuntimeServiceComponent(ServiceComponent):
+            """按配置动态声明依赖的组件。"""
     except Exception as exc:  # noqa: BLE001 —— 非法 ID 属于配置错误
         logger.warning(
-            f"[服务委托] 服务声明无效：plugin={plugin_id} service={service_id} "
+            f"[服务委托] 服务声明无效：plugin={normalized_plugin_id} "
+            f"service={normalized_service_id} "
             f"error={type(exc).__name__}: {exc}"
         )
         return None
 
-    @requires_services([requirement])
-    class _RuntimeServiceComponent(ServiceComponent):
-        """按配置动态声明依赖的组件。"""
-
-    return _RuntimeServiceComponent(plugin_id, service_id, field)
+    return _RuntimeServiceComponent(normalized_plugin_id, normalized_service_id, field)

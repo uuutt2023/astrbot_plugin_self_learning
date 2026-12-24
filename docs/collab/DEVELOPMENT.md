@@ -166,10 +166,10 @@ sequenceDiagram
 | 配置键 | 类型 | 默认值 | 作用 |
 | --- | --- | --- | --- |
 | `enable_emotion_delegation` | bool | `false` | 开启后好感度与 Bot 情绪改从 emotionai_pro 的 `emotion-state` 取数（覆盖提示词注入、`/好感度` 命令、好感度只读查询、情绪面板四处读取点） |
-| `emotion_service_provider` | string | `""` | emotionai_pro 插件 ID，格式 `作者/插件名`，例如 `foorgange/astrbot_plugin_emotionai_pro`；留空表示不启用 |
+| `emotion_service_provider` | string | `""` | emotionai_pro 插件 ID（全小写），格式 `作者/插件名`，例如 `foorgange/astrbot_plugin_emotionai_pro`；留空表示不启用 |
 | `emotion_service_id` | string | `emotion-state` | 情绪服务 ID，需为小写 kebab-case |
 | `enable_reply_judge_delegation` | bool | `false` | 开启后「是否接话」改由 angel_heart 的 `reply-judge` 判定 |
-| `reply_judge_service_provider` | string | `""` | angel_heart 插件 ID，例如 `kawayiYokami/astrbot_plugin_angel_heart`；留空表示不启用 |
+| `reply_judge_service_provider` | string | `""` | angel_heart 插件 ID（全小写），例如 `kawayiyokami/astrbot_plugin_angel_heart`；留空表示不启用 |
 | `reply_judge_service_id` | string | `reply-judge` | 回复判断服务 ID，需为小写 kebab-case |
 | `collaboration_fallback_timeout` | int | `3` | 协作调用超时（秒），超时即回退本地 |
 
@@ -180,7 +180,11 @@ sequenceDiagram
 > 仍会被读取（`config.py::_read_collaboration_value`），改名不会丢开关状态。
 
 > **provider 填 GitHub 账号名是错的**：宿主插件 ID 取自各插件 `metadata.yaml` 的 `author/name`，
-> 两个协作方 fork 都保留上游署名，所以是 `foorgange/...` 与 `kawayiYokami/...`。
+> 两个协作方 fork 都保留上游署名，所以是 `foorgange/...` 与 `kawayiyokami/...`。
+>
+> **插件 ID 必须全小写**：宿主把 `author/name` 转小写生成插件 ID，`requires_services`
+> 会拒绝含大写字母的 ID（`Invalid plugin ID`）。本插件在 `base.py::normalize_plugin_id`
+> 里先归一化再绑定，配置里照抄全小写最稳。
 
 ## 7. 开发环境与运行
 

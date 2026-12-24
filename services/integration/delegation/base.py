@@ -32,6 +32,7 @@ __all__ = [
     "DEFAULT_FALLBACK_TIMEOUT",
     "FAILURE_THRESHOLD",
     "COOLDOWN_SECONDS",
+    "normalize_plugin_id",
 ]
 
 DEFAULT_FALLBACK_TIMEOUT = 3.0
@@ -42,6 +43,32 @@ FAILURE_THRESHOLD = 3
 
 COOLDOWN_SECONDS = 30.0
 """冷却时长（秒）；冷却期内直接回退本地，不再尝试调用协作方。"""
+
+
+def normalize_plugin_id(plugin_id: str) -> str:
+    """把用户填写的协作方插件 ID 归一化成宿主认可的写法。
+
+    宿主的插件 ID 来自插件 ``metadata.yaml`` 的 author/name，并统一转成小写
+    （AstrBot 的 ``StarMetadata.plugin_id``）；``requires_services`` 也要求 ID
+    全小写，否则直接抛 ``ValueError: Invalid plugin ID``，连带整个服务绑定中断。
+
+    这里按同一条规则归一化，用户即使填成
+    ``KawayiYokami/astrbot_plugin_angel_heart``，也能正确命中宿主里实际注册的
+    ``kawayiyokami/astrbot_plugin_angel_heart``。
+
+    Args:
+        plugin_id: 用户填写的 ``author/plugin`` 形式 ID。
+
+    Returns:
+        归一化后的插件 ID；输入为空时返回空字符串。
+    """
+    raw = (plugin_id or "").strip()
+    if not raw:
+        return ""
+    author, separator, name = raw.partition("/")
+    if not separator:
+        return author.lower()
+    return f"{author.strip().lower()}/{name.strip().lower().replace('/', '_')}"
 
 
 class ServiceClient:

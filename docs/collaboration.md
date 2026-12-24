@@ -19,7 +19,10 @@
 
 插件 ID 取自各插件 `metadata.yaml` 的 `author/name`。两个协作方 fork 保留上游署名，
 所以配置里的 provider 是 `foorgange/astrbot_plugin_emotionai_pro` 与
-`kawayiYokami/astrbot_plugin_angel_heart`，不是 GitHub 账号名。
+`kawayiyokami/astrbot_plugin_angel_heart`，不是 GitHub 账号名。
+
+宿主会把 `author/name` **转成小写**生成插件 ID，`requires_services` 也拒绝含大写
+字母的 ID（`Invalid plugin ID`）。本插件绑定前会先归一化成小写，照抄全小写最稳。
 
 
 ## 1. 拓扑
@@ -44,12 +47,12 @@ flowchart LR
 | 角色 | 插件 | 服务 ID | 契约声明 | 类型存根 |
 | --- | --- | --- | --- | --- |
 | 情绪/好感度提供方 | `foorgange/astrbot_plugin_emotionai_pro` | `emotion-state` | `service_protocol.py` | `contract/emotion-state/__init__.pyi` |
-| 回复判断提供方 | `kawayiYokami/astrbot_plugin_angel_heart` | `reply-judge` | `service_protocol.py` | `contract/reply-judge/__init__.pyi` |
+| 回复判断提供方 | `kawayiyokami/astrbot_plugin_angel_heart` | `reply-judge` | `service_protocol.py` | `contract/reply-judge/__init__.pyi` |
 | 消费方 | `nickmo, eterultimate/astrbot_plugin_self_learning` | —— | `collab/emotion_state.py`、`collab/reply_judge.py` | `collab/contracts/<service-id>/__init__.pyi` |
 
 宿主的插件 ID 取自 `metadata.yaml` 的 `author/name`。两个协作方 fork 都保留了上游
 署名，所以配置里要填 `foorgange/astrbot_plugin_emotionai_pro` 与
-`kawayiYokami/astrbot_plugin_angel_heart`，**不是** GitHub 账号名。
+`kawayiyokami/astrbot_plugin_angel_heart`，**不是** GitHub 账号名。
 
 ### 职责边界
 
@@ -236,7 +239,7 @@ sequenceDiagram
 日志形如：
 
 ```text
-[服务委托] 服务调用超时：service=kawayiYokami/astrbot_plugin_angel_heart:reply-judge method=judge_reply timeout=3.0s
+[服务委托] 服务调用超时：service=kawayiyokami/astrbot_plugin_angel_heart:reply-judge method=judge_reply timeout=3.0s
 [服务委托] 连续失败 3 次，进入冷却：service=foorgange/astrbot_plugin_emotionai_pro:emotion-state reason=调用超时（3.0s） cooldown=30.0s（冷却期内直接回退本地）
 ```
 

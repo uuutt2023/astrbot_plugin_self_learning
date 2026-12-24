@@ -8,7 +8,7 @@ contract/reply-judge/__init__.pyi）。本模块按消费端约定固化接口�
 协作方实现的契约（见 docs/integrations.md）::
 
     服务 ID: reply-judge
-    提供方: kawayiYokami/astrbot_plugin_angel_heart
+    提供方: kawayiyokami/astrbot_plugin_angel_heart（宿主插件 ID 全小写）
 
     async def judge_reply(
         self, *, group_id: str, user_id: str, message: str, is_group: bool

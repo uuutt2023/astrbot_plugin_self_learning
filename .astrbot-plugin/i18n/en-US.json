@@ -482,7 +482,7 @@
       },
       "emotion_service_provider": {
         "description": "emotionai_pro plugin ID",
-        "hint": "Formatted as author/plugin, e.g. foorgange/astrbot_plugin_emotionai_pro. Leave empty to keep emotion delegation off."
+        "hint": "Formatted as author/plugin, e.g. foorgange/astrbot_plugin_emotionai_pro. Host plugin IDs are always lower case (author/name from metadata.yaml); this plugin lower-cases the value for you, but copying it verbatim is safest. Leave empty to keep emotion delegation off."
       },
       "emotion_service_id": {
         "description": "Emotion service ID",
@@ -494,7 +494,7 @@
       },
       "reply_judge_service_provider": {
         "description": "angel_heart plugin ID",
-        "hint": "Formatted as author/plugin, e.g. kawayiYokami/astrbot_plugin_angel_heart. Leave empty to keep reply judgement delegation off."
+        "hint": "Formatted as author/plugin, e.g. kawayiyokami/astrbot_plugin_angel_heart. Host plugin IDs are always lower case (author/name from metadata.yaml); this plugin lower-cases the value for you, but copying it verbatim is safest. Leave empty to keep reply judgement delegation off."
       },
       "reply_judge_service_id": {
         "description": "Reply judgement service ID",

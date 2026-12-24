@@ -39,7 +39,11 @@ except ServiceUnavailableError:
 
 宿主的插件 ID 取自插件 `metadata.yaml` 的 `author/name`，两个 fork 都保留了
 上游署名，所以配置里要填的是 `foorgange/astrbot_plugin_emotionai_pro` 与
-`kawayiYokami/astrbot_plugin_angel_heart`（不是 GitHub 账号名）。
+`kawayiyokami/astrbot_plugin_angel_heart`（不是 GitHub 账号名）。
+
+插件 ID **全小写**：宿主把 `author/name` 转成小写生成插件 ID，`requires_services`
+也会拒绝含大写字母的 ID（`Invalid plugin ID`）。本插件在绑定前会先归一化成小写，
+但配置里直接照抄全小写最稳。
 
 本插件按**消费端契约**（见 `collab/`）读取这两个服务：服务可用时取协作方的数据；
 服务缺失、ID 不匹配、超时或抛异常时一律回退到本地逻辑。契约清单见下节。
@@ -115,10 +119,10 @@ class ReplyJudgeService(Protocol):
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
 | `enable_emotion_delegation` | `false` | 把好感度与 Bot 情绪委托给 emotionai_pro |
-| `emotion_service_provider` | `""` | emotionai_pro 插件 ID，格式 `作者/插件名`，例如 `foorgange/astrbot_plugin_emotionai_pro` |
+| `emotion_service_provider` | `""` | emotionai_pro 插件 ID，格式 `作者/插件名`（全小写），例如 `foorgange/astrbot_plugin_emotionai_pro` |
 | `emotion_service_id` | `emotion-state` | 情绪服务 ID |
 | `enable_reply_judge_delegation` | `false` | 把「是否回复」委托给 angel_heart |
-| `reply_judge_service_provider` | `""` | angel_heart 插件 ID，格式 `作者/插件名`，例如 `kawayiYokami/astrbot_plugin_angel_heart` |
+| `reply_judge_service_provider` | `""` | angel_heart 插件 ID，格式 `作者/插件名`（全小写），例如 `kawayiyokami/astrbot_plugin_angel_heart` |
 | `reply_judge_service_id` | `reply-judge` | 回复判断服务 ID |
 | `collaboration_fallback_timeout` | `3` | 协作调用超时（秒） |
 
@@ -178,7 +182,7 @@ service_delegation.reply.judge(group_id=..., user_id=..., message=..., is_group=
 - 协作方返回的数据无法识别
 
 回退时日志会带上服务 ID、插件 ID 与异常摘要，形如
-`[服务委托] 服务调用超时：service=kawayiYokami/astrbot_plugin_angel_heart:reply-judge ...`。
+`[服务委托] 服务调用超时：service=kawayiyokami/astrbot_plugin_angel_heart:reply-judge ...`。
 
 ## 职责边界
 

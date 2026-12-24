@@ -60,7 +60,7 @@
 2. **`core/feature_delegation.py` 不是服务契约消费层**：它是「功能融合」（检测到 LivingMemory / Group Chat Plus / LivingHello 已加载就跳过本地重叠能力）。服务消费代码全在 `services/integration/delegation/`。改错地方走不到协作链路。
 3. **`reply-judge` 的挂点不是「是否回复」**：上游 6.0.0 起本插件不再持有回复决策（`services/response/intelligent_responder.py` 已被上游删除），委托落在**好感度分析门控**（`main.py::_process_affection` → `_resolve_delegated_engagement`）。明确 @ / 唤醒的消息照旧分析。
 4. **`attach()` 只能在 `Star.initialize()` 里调用**：`main.py:305 _attach_delegation_services()` 是同步调用且已包 try/except；挪到别处宿主会抛 RuntimeError。
-5. **provider 填 GitHub 账号名是错的**：宿主插件 ID = `metadata.yaml` 的 `author/name`，两个协作方 fork 都保留上游署名 → `foorgange/astrbot_plugin_emotionai_pro`、`kawayiYokami/astrbot_plugin_angel_heart`。
+5. **provider 填 GitHub 账号名、或填成大小写混合，都是错的**：宿主插件 ID = `metadata.yaml` 的 `author/name` **转小写**，两个协作方 fork 都保留上游署名 → `foorgange/astrbot_plugin_emotionai_pro`、`kawayiyokami/astrbot_plugin_angel_heart`。填 `kawayiYokami/...` 会被 `requires_services` 判为 `Invalid plugin ID` 并中断整个绑定（本插件现已用 `base.py::normalize_plugin_id` 自动转小写，但照抄最稳）。
 6. **服务 ID 必须小写 kebab-case**：`echo_me` / `EchoMe` 会被宿主拒绝。
 7. **`_conf_schema.json` 里任何节点缺 `type` → 插件安装失败**（宿主加载期 `KeyError: 'type'`）。改完 schema 必跑 `tests/unit/test_conf_schema_validity.py`；仓库自带的 `test_docs_config_reference.py` 用 `.get("type")`，**查不出**这个问题。
 8. **旧配置兼容**：旧组 `Cross_Plugin_Delegation_Settings` 与旧字段 `delegation_service_timeout` 仍由 `config.py::_read_collaboration_value` 读取，改名不丢开关状态。
@@ -79,7 +79,7 @@
 | 4 | `python3 -m pytest tests/unit/test_service_delegation.py tests/unit/test_collaboration_readpoints.py tests/unit/test_conf_schema_validity.py tests/unit/test_docs_config_reference.py -q -o addopts=""` | 44 passed / 2 skipped | 2 个 skip 需要 sqlalchemy |
 | 5 | 把插件放进 AstrBot `data/plugins/`，重启 | 启动无异常；日志出现 learning-context 注册 | 宿主 < 4.30.4 会跳过注册，属正常 |
 | 6 | 配置填 `emotion_service_provider=foorgange/astrbot_plugin_emotionai_pro`、`enable_emotion_delegation=true` | 协作状态面板显示委托已启用 | provider 拼写错 |
-| 7 | 配置填 `reply_judge_service_provider=kawayiYokami/astrbot_plugin_angel_heart`、`enable_reply_judge_delegation=true` | 同上 | 同上 |
+| 7 | 配置填 `reply_judge_service_provider=kawayiyokami/astrbot_plugin_angel_heart`、`enable_reply_judge_delegation=true` | 同上 | provider 大小写不对会被宿主判为 `Invalid plugin ID` |
 | 8 | 群里发一条消息触发 LLM 请求 | 提示词注入里的好感度来自协作方，日志有 `[服务委托]` | 服务未注册 → 宿主版本过低 |
 | 9 | 故意把 `emotion_service_id` 改错 | 回退本地数据，日志有「服务不可用」；连续失败后出现冷却 | 直接报错说明降级路径被破坏 |
 | 10 | 改了 `_conf_schema.json` 后跑 `tests/unit/test_conf_schema_validity.py` | 通过 | 缺 `type` 会直接 KeyError |

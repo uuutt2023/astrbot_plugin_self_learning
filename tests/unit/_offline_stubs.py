@@ -10,6 +10,8 @@
 from __future__ import annotations
 
 import enum
+import keyword
+import re
 import sys
 import types
 from typing import Any
@@ -35,25 +37,58 @@ def _install_astrbot() -> None:
     class ServiceUnavailableError(RuntimeError):
         """服务不可用。"""
 
+    # 宿主的服务 ID 规则：小写 kebab-case。
+    _SERVICE_NAME = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
+
     class ServiceRequirement:
-        """服务依赖声明（与 AstrBot 4.30.4+ 语义一致）。"""
+        """服务依赖声明（与 AstrBot 4.30.4+ 语义一致）。
+
+        宿主里它是普通 dataclass，**构造时不做任何校验**；校验发生在
+        ``requires_services`` 装饰器里。替身必须保持同样的分工，否则测试
+        抓不到「插件 ID 大小写不合法 → 绑定直接中断」这类真实故障。
+        """
 
         def __init__(self, field: str, plugin_id: str, service_id: str) -> None:
-            author, separator, plugin = plugin_id.partition("/")
-            if not separator or not author or not plugin:
-                raise ValueError(f"Invalid plugin ID: {plugin_id!r}")
-            if "/" in plugin or ":" in plugin:
-                raise ValueError(f"Invalid plugin ID: {plugin_id!r}")
             self.field = field
             self.plugin_id = plugin_id
             self.service_id = service_id
 
     def requires_services(requirements: Any) -> Any:
+        """与宿主一致：在装饰时校验 field / plugin_id / service_id。
+
+        宿主的校验规则：插件 ID 必须是 ``作者/插件名``，且两段都全小写
+        （含大写字母会被判为 ``Invalid plugin ID``）；服务 ID 必须是小写
+        kebab-case。任一不满足都会抛 ``ValueError``。
+        """
+
         def decorate(component: Any) -> Any:
+            declared = tuple(requirements)
+            if not declared:
+                raise ValueError("Declare at least one service requirement")
+            for requirement in declared:
+                if (
+                    not requirement.field.isidentifier()
+                    or keyword.iskeyword(requirement.field)
+                    or requirement.field.startswith("__")
+                ):
+                    raise ValueError(f"Invalid service field: {requirement.field!r}")
+                author, separator, plugin = requirement.plugin_id.partition("/")
+                if not separator or not all(
+                    part
+                    and part.isprintable()
+                    and part == part.strip()
+                    and "/" not in part
+                    and ":" not in part
+                    and part == part.lower()
+                    for part in (author, plugin)
+                ):
+                    raise ValueError(f"Invalid plugin ID: {requirement.plugin_id!r}")
+                if not _SERVICE_NAME.fullmatch(requirement.service_id):
+                    raise ValueError(f"Invalid service name: {requirement.service_id!r}")
             setattr(
                 component,
                 "__astrbot_service_requirements__",
-                tuple(requirements),
+                declared,
             )
             return component
 

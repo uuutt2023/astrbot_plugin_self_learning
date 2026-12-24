@@ -911,7 +911,7 @@
       "emotion_service_provider": {
         "description": "emotionai_pro 插件 ID",
         "type": "string",
-        "hint": "格式为 作者/插件名，例如 foorgange/astrbot_plugin_emotionai_pro。留空表示不启用情绪委托。",
+        "hint": "格式为 作者/插件名，例如 foorgange/astrbot_plugin_emotionai_pro。宿主插件 ID 全为小写（metadata.yaml 的 author/name 转小写），本插件会自动转小写，建议直接照抄。留空表示不启用情绪委托。",
         "default": ""
       },
       "emotion_service_id": {
@@ -929,7 +929,7 @@
       "reply_judge_service_provider": {
         "description": "angel_heart 插件 ID",
         "type": "string",
-        "hint": "格式为 作者/插件名，例如 kawayiYokami/astrbot_plugin_angel_heart。留空表示不启用回复判断委托。",
+        "hint": "格式为 作者/插件名，例如 kawayiyokami/astrbot_plugin_angel_heart。宿主插件 ID 全为小写（metadata.yaml 的 author/name 转小写），本插件会自动转小写，建议直接照抄。留空表示不启用回复判断委托。",
         "default": ""
       },
       "reply_judge_service_id": {
